@@ -1,0 +1,746 @@
+{
+  "stationChineseNames": {
+    "Sunny Bay": "欣澳",
+    "Disneyland Resort": "迪士尼",
+    "Lo Wu": "羅湖",
+    "Lok Ma Chau": "落馬洲",
+    "Sheung Shui": "上水",
+    "Fanling": "粉嶺",
+    "Tai Wo": "太和",
+    "Tai Po Market": "大埔墟",
+    "University": "大學",
+    "Fo Tan": "火炭",
+    "Sha Tin": "沙田",
+    "Tai Wai": "大圍",
+    "Kowloon Tong": "九龍塘",
+    "Mong Kok East": "旺角東",
+    "Hung Hom": "紅磡",
+    "Exhibition Centre": "會展",
+    "Admiralty": "金鐘",
+    "Chai Wan": "柴灣",
+    "Heng Fa Chuen": "杏花邨",
+    "Shau Kei Wan": "筲箕灣",
+    "Sai Wan Ho": "西灣河",
+    "Tai Koo": "太古",
+    "Quarry Bay": "鰂魚涌",
+    "North Point": "北角",
+    "Fortress Hill": "炮台山",
+    "Tin Hau": "天后",
+    "Causeway Bay": "銅鑼灣",
+    "Wan Chai": "灣仔",
+    "Central": "中環",
+    "Sheung Wan": "上環",
+    "Sai Ying Pun": "西營盤",
+    "HKU": "香港大學",
+    "Kennedy Town": "堅尼地城",
+    "Tiu Keng Leng": "調景嶺",
+    "Yau Tong": "油塘",
+    "Lam Tin": "藍田",
+    "Kwun Tong": "觀塘",
+    "Ngau Tau Kok": "牛頭角",
+    "Kowloon Bay": "九龍灣",
+    "Choi Hung": "彩虹",
+    "Diamond Hill": "鑽石山",
+    "Wong Tai Sin": "黃大仙",
+    "Lok Fu": "樂富",
+    "Shek Kip Mei": "石硤尾",
+    "Prince Edward": "太子",
+    "Mong Kok": "旺角",
+    "Yau Ma Tei": "油麻地",
+    "Ho Man Tin": "何文田",
+    "Whampoa": "黃埔",
+    "Tuen Mun": "屯門",
+    "Siu Hong": "兆康",
+    "Tin Shui Wai": "天水圍",
+    "Long Ping": "朗屏",
+    "Yuen Long": "元朗",
+    "Kam Sheung Road": "錦上路",
+    "Tsuen Wan West": "荃灣西",
+    "Mei Foo": "美孚",
+    "Nam Cheong": "南昌",
+    "Austin": "柯士甸",
+    "East Tsim Sha Tsui": "尖東",
+    "To Kwa Wan": "土瓜灣",
+    "Sung Wong Toi": "宋皇臺",
+    "Kai Tak": "啟德",
+    "Hin Keng": "顯徑",
+    "Che Kung Temple": "車公廟",
+    "Sha Tin Wai": "沙田圍",
+    "City One": "第一城",
+    "Shek Mun": "石門",
+    "Tai Shui Hang": "大水坑",
+    "Heng On": "恆安",
+    "Ma On Shan": "馬鞍山",
+    "Wu Kai Sha": "烏溪沙",
+    "Tung Chung": "東涌",
+    "Tsing Yi": "青衣",
+    "Lai King": "茘景",
+    "Olympic": "奧運",
+    "Kowloon": "九龍",
+    "Hong Kong": "香港",
+    "Po Lam": "寶琳",
+    "Hang Hau": "坑口",
+    "Tseung Kwan O": "將軍澳",
+    "LOHAS Park": "康城",
+    "Tsuen Wan": "荃灣",
+    "Tai Wo Hau": "大窩口",
+    "Kwai Hing": "葵興",
+    "Kwai Fong": "葵芳",
+    "Lai Chi Kok": "茘枝角",
+    "Cheung Sha Wan": "長沙灣",
+    "Sham Shui Po": "深水埗",
+    "Jordan": "佐敦",
+    "Tsim Sha Tsui": "尖沙咀",
+    "South Horizons": "海怡半島",
+    "Lei Tung": "利東",
+    "Wong Chuk Hang": "黃竹坑",
+    "Ocean Park": "海洋公園"
+  },
+  "config": {
+    "gridSizeX": 85,
+    "gridSizeY": 80,
+    "lineWidth": 10,
+    "cornerRadius": 24,
+    "stationRadius": 6,
+    "parallelOffset": 14,
+    "padding": 90,
+    "corridorBaseLineIds": ["isl", "twl"],
+    "showLabels": true,
+    "legend": "bottom-left",
+    "showGrid": true,
+    "snapToHalfGrid": true
+  },
+  "interchanges": [
+    {
+      "stations": [
+        "Central",
+        "Hong Kong"
+      ]
+    },
+    {
+      "stations": [
+        "Tsim Sha Tsui",
+        "East Tsim Sha Tsui"
+      ]
+    }
+  ],
+  "lines": [
+    {
+      "id": "isl",
+      "name": "Island line",
+      "color": "#0075c2",
+      "direction": "W",
+      "stations": [
+        "Chai Wan",
+        "Heng Fa Chuen",
+        "Shau Kei Wan",
+        "Sai Wan Ho",
+        "Tai Koo",
+        "Quarry Bay",
+        "North Point",
+        "Fortress Hill",
+        "Tin Hau",
+        "Causeway Bay",
+        "Wan Chai",
+        "Admiralty",
+        "Central",
+        "Sheung Wan",
+        "Sai Ying Pun",
+        "HKU",
+        "Kennedy Town"
+      ]
+    },
+    {
+      "id": "ktl",
+      "name": "Kwun Tong line",
+      "color": "#00ab4e",
+      "direction": "W",
+      "hints": {
+        "Yau Tong": "NW",
+        "Kwun Tong": "W",
+        "Prince Edward": "S",
+        "Yau Ma Tei": {
+          "dir": "E",
+          "steps": 4
+        },
+        "Ho Man Tin": "SE"
+      },
+      "stations": [
+        "Tiu Keng Leng",
+        "Yau Tong",
+        "Lam Tin",
+        "Kwun Tong",
+        "Ngau Tau Kok",
+        "Kowloon Bay",
+        "Choi Hung",
+        "Diamond Hill",
+        "Wong Tai Sin",
+        "Lok Fu",
+        "Kowloon Tong",
+        "Shek Kip Mei",
+        "Prince Edward",
+        "Mong Kok",
+        "Yau Ma Tei",
+        "Ho Man Tin",
+        "Whampoa"
+      ]
+    },
+    {
+      "id": "eal",
+      "name": "East Rail line",
+      "color": "#53b7e8",
+      "direction": "E",
+      "hints": {
+        "University": "S",
+        "Kowloon Tong": {
+          "dir": "S",
+          "steps": 2
+        },
+        "Mong Kok East": {
+          "dir": "S",
+          "steps": 2
+        },
+        "Hung Hom": {
+          "dir": "SW",
+          "steps": 3
+        },
+        "Exhibition Centre": "SW"
+      },
+      "stations": [
+        "Lo Wu",
+        "Sheung Shui",
+        "Fanling",
+        "Tai Wo",
+        "Tai Po Market",
+        "University",
+        "Fo Tan",
+        "Sha Tin",
+        "Tai Wai",
+        "Kowloon Tong",
+        "Mong Kok East",
+        "Hung Hom",
+        "Exhibition Centre",
+        "Admiralty"
+      ],
+      "branches": [
+        {
+          "id": "eal-lmc",
+          "name": "East Rail line (Lok Ma Chau branch)",
+          "from": "Sheung Shui",
+          "direction": "SW",
+          "stations": [
+            "Lok Ma Chau"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tml",
+      "name": "Tuen Ma line",
+      "color": "#9a3b26",
+      "direction": "N",
+      "hints": {
+        "Tin Shui Wai": "E",
+        "Long Ping": "S",
+        "Tsuen Wan West": {
+          "dir": "E",
+          "steps": 3
+        },
+        "Mei Foo": {
+          "dir": "S",
+          "steps": 2
+        },
+        "Nam Cheong": {
+          "dir": "SE",
+          "steps": 3
+        },
+        "Austin": {
+          "dir": "E",
+          "steps": 2
+        },
+        "East Tsim Sha Tsui": "E",
+        "Hung Hom": "NE",
+        "Ho Man Tin": "E",
+        "To Kwa Wan": "E",
+        "Sung Wong Toi": "N",
+        "Kai Tak": "NW",
+        "Diamond Hill": "NW",
+        "Tai Wai": "NE",
+        "City One": "E"
+      },
+      "stations": [
+        "Tuen Mun",
+        "Siu Hong",
+        "Tin Shui Wai",
+        "Long Ping",
+        "Yuen Long",
+        "Kam Sheung Road",
+        "Tsuen Wan West",
+        "Mei Foo",
+        "Nam Cheong",
+        "Austin",
+        "East Tsim Sha Tsui",
+        "Hung Hom",
+        "Ho Man Tin",
+        "To Kwa Wan",
+        "Sung Wong Toi",
+        "Kai Tak",
+        "Diamond Hill",
+        "Hin Keng",
+        "Tai Wai",
+        "Che Kung Temple",
+        "Sha Tin Wai",
+        "City One",
+        "Shek Mun",
+        "Tai Shui Hang",
+        "Heng On",
+        "Ma On Shan",
+        "Wu Kai Sha"
+      ]
+    },
+    {
+      "id": "tcl",
+      "name": "Tung Chung line",
+      "color": "#f7943e",
+      "direction": "NE",
+      "hints": {
+        "Lai King": "SE",
+        "Nam Cheong": "S",
+        "Kowloon": {
+          "dir": "SE",
+          "steps": 2
+        }
+      },
+      "stations": [
+        "Tung Chung",
+        "Sunny Bay",
+        "Tsing Yi",
+        "Lai King",
+        "Nam Cheong",
+        "Olympic",
+        "Kowloon",
+        "Hong Kong"
+      ]
+    },
+    {
+      "id": "drl",
+      "name": "Disneyland Resort line",
+      "color": "#f48fb1",
+      "direction": "S",
+      "stations": [
+        "Sunny Bay",
+        "Disneyland Resort"
+      ]
+    },
+    {
+      "id": "tkl",
+      "name": "Tseung Kwan O line",
+      "color": "#7d499d",
+      "direction": "S",
+      "hints": {
+        "Tseung Kwan O": "W",
+        "Yau Tong": {
+          "dir": "SW",
+          "steps": 6
+        },
+        "Quarry Bay": "W"
+      },
+      "stations": [
+        "Po Lam",
+        "Hang Hau",
+        "Tseung Kwan O",
+        "Tiu Keng Leng",
+        "Yau Tong",
+        "Quarry Bay",
+        "North Point"
+      ],
+      "branches": [
+        {
+          "id": "tkl-lhp",
+          "name": "Tseung Kwan O line (LOHAS Park branch)",
+          "from": "Tseung Kwan O",
+          "direction": "SE",
+          "stations": [
+            "LOHAS Park"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twl",
+      "name": "Tsuen Wan line",
+      "color": "#e2231a",
+      "direction": "E",
+      "hints": {
+        "Prince Edward": "S",
+        "Yau Ma Tei": "S",
+        "Jordan": "S",
+        "Tsim Sha Tsui": {
+          "dir": "S",
+          "steps": 4
+        },
+        "Admiralty": "W"
+      },
+      "stations": [
+        "Tsuen Wan",
+        "Tai Wo Hau",
+        "Kwai Hing",
+        "Kwai Fong",
+        "Lai King",
+        "Mei Foo",
+        "Lai Chi Kok",
+        "Cheung Sha Wan",
+        "Sham Shui Po",
+        "Prince Edward",
+        "Mong Kok",
+        "Yau Ma Tei",
+        "Jordan",
+        "Tsim Sha Tsui",
+        "Admiralty",
+        "Central"
+      ]
+    },
+    {
+      "id": "sil",
+      "name": "South Island line",
+      "color": "#b5bd00",
+      "direction": "E",
+      "hints": {
+        "Wong Chuk Hang": "N"
+      },
+      "stations": [
+        "South Horizons",
+        "Lei Tung",
+        "Wong Chuk Hang",
+        "Ocean Park",
+        "Admiralty"
+      ]
+    }
+  ],
+  "stationPositions": {
+    "Hong Kong": {
+      "x": 601.3,
+      "y": 1025.4
+    },
+    "Mong Kok East": {
+      "x": 897.5,
+      "y": 730
+    },
+    "Mong Kok": {
+      "x": 727.5,
+      "y": 730
+    },
+    "Austin": {
+      "x": 642.5,
+      "y": 930
+    },
+    "East Tsim Sha Tsui": {
+      "x": 770,
+      "y": 930
+    },
+    "Hung Hom": {
+      "x": 855,
+      "y": 890
+    },
+    "Heng Fa Chuen": {
+      "x": 1492.5,
+      "y": 1130
+    },
+    "Chai Wan": {
+      "x": 1492.5,
+      "y": 1210
+    },
+    "Kowloon": {
+      "x": 515,
+      "y": 930
+    },
+    "Olympic": {
+      "x": 515,
+      "y": 850
+    },
+    "South Horizons": {
+      "x": 387.5,
+      "y": 1210
+    },
+    "Lei Tung": {
+      "x": 472.5,
+      "y": 1210
+    },
+    "Wong Chuk Hang": {
+      "x": 600,
+      "y": 1170
+    },
+    "Ocean Park": {
+      "x": 727.5,
+      "y": 1130
+    },
+    "Shau Kei Wan": {
+      "x": 1450,
+      "y": 1090
+    },
+    "Yau Tong": {
+      "x": 1407.5,
+      "y": 850
+    },
+    "Tiu Keng Leng": {
+      "x": 1535,
+      "y": 850
+    },
+    "Tseung Kwan O": {
+      "x": 1620,
+      "y": 850
+    },
+    "LOHAS Park": {
+      "x": 1705,
+      "y": 930
+    },
+    "Hang Hau": {
+      "x": 1705,
+      "y": 770
+    },
+    "Po Lam": {
+      "x": 1705,
+      "y": 690
+    },
+    "Nam Cheong": {
+      "x": 515,
+      "y": 690
+    },
+    "Tung Chung": {
+      "x": 175,
+      "y": 930
+    },
+    "Disneyland Resort": {
+      "x": 302.5,
+      "y": 890
+    },
+    "Sunny Bay": {
+      "x": 260,
+      "y": 770
+    },
+    "Tsing Yi": {
+      "x": 302.5,
+      "y": 690
+    },
+    "Lai King": {
+      "x": 430,
+      "y": 610
+    },
+    "Kwai Fong": {
+      "x": 345,
+      "y": 610
+    },
+    "Kwai Hing": {
+      "x": 260,
+      "y": 610
+    },
+    "Tai Wo Hau": {
+      "x": 175,
+      "y": 610
+    },
+    "Tsuen Wan": {
+      "x": 90,
+      "y": 610
+    },
+    "Mei Foo": {
+      "x": 515,
+      "y": 610
+    },
+    "Tsuen Wan West": {
+      "x": 175,
+      "y": 530
+    },
+    "Kam Sheung Road": {
+      "x": 175,
+      "y": 410
+    },
+    "Tuen Mun": {
+      "x": 90,
+      "y": 490
+    },
+    "Siu Hong": {
+      "x": 90,
+      "y": 410
+    },
+    "Tin Shui Wai": {
+      "x": 90,
+      "y": 330
+    },
+    "Long Ping": {
+      "x": 132.5,
+      "y": 290
+    },
+    "Yuen Long": {
+      "x": 175,
+      "y": 290
+    },
+    "Lai Chi Kok": {
+      "x": 557.5,
+      "y": 610
+    },
+    "Cheung Sha Wan": {
+      "x": 600,
+      "y": 610
+    },
+    "Sham Shui Po": {
+      "x": 685,
+      "y": 610
+    },
+    "Exhibition Centre": {
+      "x": 770,
+      "y": 1010
+    },
+    "Tsim Sha Tsui": {
+      "x": 727.5,
+      "y": 890
+    },
+    "Jordan": {
+      "x": 727.5,
+      "y": 850
+    },
+    "Yau Ma Tei": {
+      "x": 727.5,
+      "y": 810
+    },
+    "Prince Edward": {
+      "x": 727.5,
+      "y": 650
+    },
+    "Ho Man Tin": {
+      "x": 940,
+      "y": 810
+    },
+    "Whampoa": {
+      "x": 1025,
+      "y": 890
+    },
+    "Shek Kip Mei": {
+      "x": 770,
+      "y": 610
+    },
+    "Kowloon Tong": {
+      "x": 897.5,
+      "y": 610
+    },
+    "Lok Fu": {
+      "x": 982.5,
+      "y": 610
+    },
+    "Wong Tai Sin": {
+      "x": 1067.5,
+      "y": 610
+    },
+    "To Kwa Wan": {
+      "x": 1025,
+      "y": 770
+    },
+    "Sung Wong Toi": {
+      "x": 1110,
+      "y": 730
+    },
+    "Kai Tak": {
+      "x": 1152.5,
+      "y": 690
+    },
+    "Diamond Hill": {
+      "x": 1152.5,
+      "y": 610
+    },
+    "Choi Hung": {
+      "x": 1237.5,
+      "y": 610
+    },
+    "Kowloon Bay": {
+      "x": 1322.5,
+      "y": 610
+    },
+    "Ngau Tau Kok": {
+      "x": 1365,
+      "y": 650
+    },
+    "Kwun Tong": {
+      "x": 1365,
+      "y": 730
+    },
+    "Lam Tin": {
+      "x": 1365,
+      "y": 810
+    },
+    "Tai Wai": {
+      "x": 897.5,
+      "y": 530
+    },
+    "Hin Keng": {
+      "x": 1025,
+      "y": 530
+    },
+    "Sha Tin": {
+      "x": 897.5,
+      "y": 450
+    },
+    "Che Kung Temple": {
+      "x": 1025,
+      "y": 450
+    },
+    "Fo Tan": {
+      "x": 897.5,
+      "y": 370
+    },
+    "University": {
+      "x": 897.5,
+      "y": 290
+    },
+    "Tai Po Market": {
+      "x": 855,
+      "y": 250
+    },
+    "Tai Wo": {
+      "x": 770,
+      "y": 250
+    },
+    "Lok Ma Chau": {
+      "x": 430,
+      "y": 290
+    },
+    "Fanling": {
+      "x": 685,
+      "y": 250
+    },
+    "Sheung Shui": {
+      "x": 600,
+      "y": 250
+    },
+    "Lo Wu": {
+      "x": 515,
+      "y": 250
+    },
+    "Sha Tin Wai": {
+      "x": 1025,
+      "y": 370
+    },
+    "City One": {
+      "x": 1025,
+      "y": 250
+    },
+    "Shek Mun": {
+      "x": 1110,
+      "y": 250
+    },
+    "Tai Shui Hang": {
+      "x": 1195,
+      "y": 250
+    },
+    "Heng On": {
+      "x": 1280,
+      "y": 250
+    },
+    "Ma On Shan": {
+      "x": 1365,
+      "y": 250
+    },
+    "Wu Kai Sha": {
+      "x": 1450,
+      "y": 250
+    }
+  }
+}
