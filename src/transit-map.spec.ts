@@ -3,13 +3,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { generateTransitMapSvg, type TransitMapData } from "./transit-map.js";
 
-function readPreset(filename: string): TransitMapData {
+const readPreset = (filename: string): TransitMapData => {
   return JSON.parse(
     readFileSync(join(process.cwd(), "src", filename), "utf8"),
   ) as TransitMapData;
-}
+};
 
-function sampleData(): TransitMapData {
+const sampleData = (): TransitMapData => {
   return {
     config: {
       gridSizeX: 85,
@@ -42,7 +42,7 @@ function sampleData(): TransitMapData {
       },
     ],
   };
-}
+};
 
 describe("generateTransitMapSvg", () => {
   it("renders lines, translated labels, and a parallel interchange without mutating input", () => {
@@ -99,6 +99,22 @@ describe("generateTransitMapSvg", () => {
     expect(svg).toMatch(
       /<rect x="-?\d+(?:\.\d+)?" y="-?\d+(?:\.\d+)?" width="\d+(?:\.\d+)?" height="\d+(?:\.\d+)?" fill="url\(#hint-grid\)" \/>/,
     );
+  });
+
+  it("expands the viewBox around stations moved outside the positive bounds", () => {
+    const data = sampleData();
+    data.stationPositions = {
+      Central: { x: -85, y: -80 },
+      West: { x: 1700, y: 1200 },
+    };
+
+    const svg = generateTransitMapSvg(data);
+
+    expect(svg).toMatch(
+      /viewBox="-175 -170 1965 1460"/,
+    );
+    expect(svg).toContain('data-position-x="-85" data-position-y="-80"');
+    expect(svg).toContain('cx="1700" cy="1200"');
   });
 
   it("aligns legends with the leftmost and rightmost dragged stations", () => {
