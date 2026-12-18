@@ -1,0 +1,526 @@
+{
+  "config": {
+    "gridSizeX": 62,
+    "gridSizeY": 62,
+    "lineWidth": 9,
+    "cornerRadius": 20,
+    "stationRadius": 5,
+    "parallelOffset": 11,
+    "padding": 90,
+    "showLabels": true,
+    "showGrid": true,
+    "snapToHalfGrid": true,
+    "legend": "bottom-left",
+    "corridorBaseLineIds": ["line-1"],
+    "labelFontSize": 13,
+    "legendFontSize": 13
+  },
+  "interchanges": [],
+  "lines": [
+    {
+      "id": "line-1",
+      "name": "Line 1 Yonge-University",
+      "color": "#f7d600",
+      "direction": "S",
+      "hints": {
+        "Vaughan Metropolitan Centre": "S",
+        "Finch West": {
+          "dir": "SE",
+          "steps": 2
+        },
+        "Sheppard West": "S",
+        "St Clair West": "SE",
+        "Dupont": "S",
+        "St George": "SE",
+        "Union": "N",
+        "King": "N",
+        "Bloor-Yonge": "N",
+        "Sheppard-Yonge": "N"
+      },
+      "stations": [
+        "Vaughan Metropolitan Centre",
+        "Highway 407",
+        "Pioneer Village",
+        "York University",
+        "Finch West",
+        "Downsview Park",
+        "Sheppard West",
+        "Wilson",
+        "Yorkdale",
+        "Lawrence West",
+        "Glencairn",
+        "Cedarvale",
+        "St Clair West",
+        "Dupont",
+        "Spadina",
+        "St George",
+        "Museum",
+        "Queen's Park",
+        "St Patrick",
+        "Osgoode",
+        "St Andrew",
+        "Union",
+        "King",
+        "Queen",
+        "Dundas",
+        "College",
+        "Wellesley",
+        "Bloor-Yonge",
+        "Rosedale",
+        "Summerhill",
+        "St Clair",
+        "Davisville",
+        "Eglinton",
+        "Lawrence",
+        "York Mills",
+        "Sheppard-Yonge",
+        "North York Centre",
+        "Finch"
+      ]
+    },
+    {
+      "id": "line-2",
+      "name": "Line 2 Bloor-Danforth",
+      "color": "#009c4e",
+      "direction": "E",
+      "hints": {
+        "Spadina": "E",
+        "St George": "E",
+        "Bloor-Yonge": "E",
+        "Kennedy": "E"
+      },
+      "stations": [
+        "Kipling",
+        "Islington",
+        "Royal York",
+        "Old Mill",
+        "Jane",
+        "Runnymede",
+        "High Park",
+        "Keele",
+        "Dundas West",
+        "Lansdowne",
+        "Dufferin",
+        "Ossington",
+        "Christie",
+        "Bathurst",
+        "Spadina",
+        "St George",
+        "Bay",
+        "Bloor-Yonge",
+        "Sherbourne",
+        "Castle Frank",
+        "Broadview",
+        "Chester",
+        "Pape",
+        "Donlands",
+        "Greenwood",
+        "Coxwell",
+        "Woodbine",
+        "Main Street",
+        "Victoria Park",
+        "Warden",
+        "Kennedy"
+      ]
+    },
+    {
+      "id": "line-4",
+      "name": "Line 4 Sheppard",
+      "color": "#9e1a66",
+      "direction": "E",
+      "stations": [
+        "Sheppard-Yonge",
+        "Bayview",
+        "Bessarion",
+        "Leslie",
+        "Don Mills"
+      ]
+    },
+    {
+      "id": "line-5",
+      "name": "Line 5 Eglinton",
+      "color": "#f99f1b",
+      "direction": "E",
+      "hints": {
+        "Mount Dennis": "E",
+        "Cedarvale": "E",
+        "Eglinton": "E",
+        "Kennedy": "E"
+      },
+      "stations": [
+        "Mount Dennis",
+        "Keelesdale",
+        "Caledonia",
+        "Fairbank",
+        "Oakwood",
+        "Cedarvale",
+        "Forest Hill",
+        "Chaplin",
+        "Avenue",
+        "Eglinton",
+        "Mount Pleasant",
+        "Leaside",
+        "Laird",
+        "Sunnybrook Park",
+        "Don Valley",
+        "Aga Khan Park & Museum",
+        "Wynford",
+        "Sloane",
+        "O'Connor",
+        "Pharmacy",
+        "Hakimi Lebovic",
+        "Golden Mile",
+        "Birchmount",
+        "Ionview",
+        "Kennedy"
+      ]
+    },
+    {
+      "id": "line-6",
+      "name": "Line 6 Finch West",
+      "color": "#8b5a2b",
+      "direction": "W",
+      "stations": [
+        "Finch West",
+        "Sentinel",
+        "Tobermory",
+        "Driftwood",
+        "Jane and Finch",
+        "Norfinch Oakdale",
+        "Signet Arrow",
+        "Emery",
+        "Milvan Rumike",
+        "Duncanwoods",
+        "Pearldale",
+        "Rowntree Mills",
+        "Mount Olive",
+        "Stevenson",
+        "Albion",
+        "Martin Grove",
+        "Westmore",
+        "Humber College"
+      ],
+      "hints": {}
+    }
+  ],
+  "stationPositions": {
+    "Museum": {
+      "x": 1640,
+      "y": 1144
+    },
+    "Queen's Park": {
+      "x": 1640,
+      "y": 1206
+    },
+    "St Andrew": {
+      "x": 1640,
+      "y": 1392
+    },
+    "Union": {
+      "x": 1702.9,
+      "y": 1449.9
+    },
+    "St Patrick": {
+      "x": 1640,
+      "y": 1268
+    },
+    "Bay": {
+      "x": 1702,
+      "y": 1082
+    },
+    "St George": {
+      "x": 1640,
+      "y": 1082
+    },
+    "Spadina": {
+      "x": 1578,
+      "y": 1082
+    },
+    "Bathurst": {
+      "x": 1516,
+      "y": 1082
+    },
+    "Christie": {
+      "x": 1454,
+      "y": 1082
+    },
+    "Ossington": {
+      "x": 1392,
+      "y": 1082
+    },
+    "Dufferin": {
+      "x": 1330,
+      "y": 1082
+    },
+    "Lansdowne": {
+      "x": 1268,
+      "y": 1082
+    },
+    "Dundas West": {
+      "x": 1206,
+      "y": 1082
+    },
+    "Keele": {
+      "x": 1144,
+      "y": 1082
+    },
+    "High Park": {
+      "x": 1082,
+      "y": 1082
+    },
+    "Runnymede": {
+      "x": 1020,
+      "y": 1082
+    },
+    "Jane": {
+      "x": 958,
+      "y": 1082
+    },
+    "Old Mill": {
+      "x": 896,
+      "y": 1082
+    },
+    "Royal York": {
+      "x": 834,
+      "y": 1082
+    },
+    "Islington": {
+      "x": 772,
+      "y": 1082
+    },
+    "Kipling": {
+      "x": 710,
+      "y": 1144
+    },
+    "Humber College": {
+      "x": 803,
+      "y": 431,
+      "labelAngle": 0
+    },
+    "Dupont": {
+      "x": 1578,
+      "y": 1020
+    },
+    "St Clair West": {
+      "x": 1578,
+      "y": 896
+    },
+    "Avenue": {
+      "x": 1702,
+      "y": 772
+    },
+    "Downsview Park": {
+      "x": 1392,
+      "y": 400,
+      "labelAngle": 0
+    },
+    "Sheppard West": {
+      "x": 1454,
+      "y": 462,
+      "labelAngle": 0
+    },
+    "Wilson": {
+      "x": 1516,
+      "y": 524
+    },
+    "Yorkdale": {
+      "x": 1516,
+      "y": 586
+    },
+    "Lawrence West": {
+      "x": 1516,
+      "y": 648
+    },
+    "Glencairn": {
+      "x": 1516,
+      "y": 710
+    },
+    "Cedarvale": {
+      "x": 1516,
+      "y": 772
+    },
+    "Forest Hill": {
+      "x": 1578,
+      "y": 772
+    },
+    "Chaplin": {
+      "x": 1640,
+      "y": 772
+    },
+    "Oakwood": {
+      "x": 1454,
+      "y": 772
+    },
+    "Fairbank": {
+      "x": 1392,
+      "y": 772
+    },
+    "Caledonia": {
+      "x": 1330,
+      "y": 772
+    },
+    "Keelesdale": {
+      "x": 1268,
+      "y": 772
+    },
+    "Mount Dennis": {
+      "x": 1206,
+      "y": 772
+    },
+    "Leaside": {
+      "x": 1888,
+      "y": 772
+    },
+    "Laird": {
+      "x": 1950,
+      "y": 772
+    },
+    "Sunnybrook Park": {
+      "x": 2012,
+      "y": 772
+    },
+    "Don Valley": {
+      "x": 2074,
+      "y": 772
+    },
+    "Aga Khan Park & Museum": {
+      "x": 2136,
+      "y": 772
+    },
+    "Wynford": {
+      "x": 2198,
+      "y": 772
+    },
+    "Sloane": {
+      "x": 2260,
+      "y": 772
+    },
+    "O'Connor": {
+      "x": 2322,
+      "y": 772
+    },
+    "Pharmacy": {
+      "x": 2384,
+      "y": 772
+    },
+    "Hakimi Lebovic": {
+      "x": 2446,
+      "y": 772
+    },
+    "Golden Mile": {
+      "x": 2508,
+      "y": 772
+    },
+    "Birchmount": {
+      "x": 2570,
+      "y": 772
+    },
+    "Ionview": {
+      "x": 2632,
+      "y": 772
+    },
+    "Kennedy": {
+      "x": 2694,
+      "y": 772
+    },
+    "Warden": {
+      "x": 2570,
+      "y": 958
+    },
+    "Finch West": {
+      "x": 1330,
+      "y": 400
+    },
+    "York University": {
+      "x": 1299,
+      "y": 307,
+      "labelAngle": 0
+    },
+    "Pioneer Village": {
+      "x": 1268,
+      "y": 276,
+      "labelAngle": 0
+    },
+    "Highway 407": {
+      "x": 1206,
+      "y": 245,
+      "labelAngle": 0
+    },
+    "Vaughan Metropolitan Centre": {
+      "x": 1206,
+      "y": 183
+    },
+    "Sentinel": {
+      "x": 1299,
+      "y": 400
+    },
+    "Tobermory": {
+      "x": 1268,
+      "y": 400
+    },
+    "Driftwood": {
+      "x": 1237,
+      "y": 400
+    },
+    "Jane and Finch": {
+      "x": 1206,
+      "y": 400
+    },
+    "Norfinch Oakdale": {
+      "x": 1175,
+      "y": 400
+    },
+    "Signet Arrow": {
+      "x": 1144,
+      "y": 400
+    },
+    "Emery": {
+      "x": 1113,
+      "y": 400
+    },
+    "Milvan Rumike": {
+      "x": 1082,
+      "y": 400
+    },
+    "Duncanwoods": {
+      "x": 1051,
+      "y": 400
+    },
+    "Pearldale": {
+      "x": 1020,
+      "y": 400
+    },
+    "Rowntree Mills": {
+      "x": 989,
+      "y": 400
+    },
+    "Mount Olive": {
+      "x": 958,
+      "y": 400
+    },
+    "Stevenson": {
+      "x": 927,
+      "y": 400
+    },
+    "Albion": {
+      "x": 896,
+      "y": 400
+    },
+    "Martin Grove": {
+      "x": 865,
+      "y": 400
+    },
+    "Westmore": {
+      "x": 834,
+      "y": 400
+    }
+  },
+  "stationLabelAngles": {
+    "Sheppard West": 0,
+    "Downsview Park": 0,
+    "York University": 0,
+    "Pioneer Village": 0,
+    "Highway 407": 0,
+    "Humber College": 0
+  }
+}
