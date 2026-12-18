@@ -180,18 +180,18 @@ const escapeXml = (value: string): string =>
     }
   });
 
-function resolveConfig(
+const resolveConfig = (
   partial?: Partial<TransitMapConfig>,
-): Required<TransitMapConfig> {
+): Required<TransitMapConfig> => {
   return {
     ...DEFAULT_CONFIG,
     ...partial,
     showGrid: true,
     snapToHalfGrid: true,
   };
-}
+};
 
-function resolveDirection(input: DirectionInput): Direction {
+const resolveDirection = (input: DirectionInput): Direction => {
   if (typeof input === 'string') {
     const mapped = COMPASS_DIRECTIONS[input];
     if (!mapped) {
@@ -208,9 +208,9 @@ function resolveDirection(input: DirectionInput): Direction {
     throw new Error('Directions must be non-zero octilinear unit vectors');
   }
   return input;
-}
+};
 
-function resolveHint(input: HintInput): ResolvedHint {
+const resolveHint = (input: HintInput): ResolvedHint => {
   if (typeof input === 'object' && input !== null && 'dir' in input) {
     const steps = input.steps ?? 1;
     if (!Number.isInteger(steps) || steps < 1) {
@@ -225,9 +225,9 @@ function resolveHint(input: HintInput): ResolvedHint {
     dir: resolveDirection(input),
     steps: 1,
   };
-}
+};
 
-function expandTracks(lines: TransitLine[]): RenderTrack[] {
+const expandTracks = (lines: TransitLine[]): RenderTrack[] => {
   const tracks: RenderTrack[] = [];
   for (const line of lines) {
     tracks.push({
@@ -260,9 +260,9 @@ function expandTracks(lines: TransitLine[]): RenderTrack[] {
     });
   }
   return tracks;
-}
+};
 
-function validateData(data: TransitMapData): Required<TransitMapConfig> {
+const validateData = (data: TransitMapData): Required<TransitMapConfig> => {
   if (!data?.lines?.length) throw new Error('At least one line is required');
   const config = resolveConfig(data.config);
   for (const key of [
@@ -440,17 +440,17 @@ function validateData(data: TransitMapData): Required<TransitMapConfig> {
   return config;
 }
 
-function gridPosition(station: Station): { x: number; y: number } {
+const gridPosition = (station: Station): { x: number; y: number } => {
   if (station.gridX === null || station.gridY === null) {
     throw new Error(`Station ${station.name} has no grid position`);
   }
   return { x: station.gridX, y: station.gridY };
-}
+};
 
-function buildLayout(
+const buildLayout = (
   data: TransitMapData,
   config: Required<TransitMapConfig>,
-) {
+) => {
   const tracks = expandTracks(data.lines);
   const stations = new Map<string, Station>();
   const occupied = new Set<string>();
@@ -937,8 +937,12 @@ function buildLayout(
     const maxRenderX = Math.max(...renderXs);
     const minRenderY = Math.min(...renderYs);
     const maxRenderY = Math.max(...renderYs);
-    const viewBoxX = Math.max(0, minRenderX - config.padding);
-    const viewBoxY = Math.max(0, minRenderY - config.padding);
+    const viewBoxX = minRenderX < 0
+      ? minRenderX - config.padding
+      : Math.max(0, minRenderX - config.padding);
+    const viewBoxY = minRenderY < 0
+      ? minRenderY - config.padding
+      : Math.max(0, minRenderY - config.padding);
     width = Math.max(
       1,
       maxRenderX - viewBoxX + config.padding,
@@ -979,13 +983,13 @@ interface Segment {
   y2: number;
 }
 
-function rectsOverlap(a: Rect, b: Rect): boolean {
+const rectsOverlap = (a: Rect, b: Rect): boolean => {
   return (
     a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
   );
-}
+};
 
-function segmentsIntersect(
+const segmentsIntersect = (
   ax: number,
   ay: number,
   bx: number,
@@ -994,16 +998,16 @@ function segmentsIntersect(
   cy: number,
   dx: number,
   dy: number,
-): boolean {
+): boolean => {
   const ccw = (p1x: number, p1y: number, p2x: number, p2y: number, p3x: number, p3y: number) =>
     (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x);
   return (
     ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy) &&
     ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy)
   );
-}
+};
 
-function segmentIntersectsRect(seg: Segment, rect: Rect): boolean {
+const segmentIntersectsRect = (seg: Segment, rect: Rect): boolean => {
   const { x1, y1, x2, y2 } = seg;
   const { x, y, w, h } = rect;
   const inside = (px: number, py: number) =>
@@ -1015,9 +1019,9 @@ function segmentIntersectsRect(seg: Segment, rect: Rect): boolean {
     segmentsIntersect(x1, y1, x2, y2, x + w, y + h, x, y + h) ||
     segmentsIntersect(x1, y1, x2, y2, x, y + h, x, y)
   );
-}
+};
 
-function edgePath(points: Point[], index: number, radius: number): string {
+const edgePath = (points: Point[], index: number, radius: number): string => {
   const corner = (previous: Point, current: Point, next: Point) => {
     const v1 = { x: previous.px - current.px, y: previous.py - current.py };
     const v2 = { x: next.px - current.px, y: next.py - current.py };
@@ -1048,10 +1052,10 @@ function edgePath(points: Point[], index: number, radius: number): string {
   if (toCorner)
     d += ` Q ${to.px} ${to.py} ${toCorner.end.px} ${toCorner.end.py}`;
   return d;
-}
+};
 
 /** Generate an SVG string without writing files or starting a server. */
-export function generateTransitMapSvg(data: TransitMapData): string {
+export const generateTransitMapSvg = (data: TransitMapData): string => {
   const config = validateData(data);
   const { lines } = data;
   const model = buildLayout(data, config);
