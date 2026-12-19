@@ -106,7 +106,7 @@
     "padding": 90,
     "corridorBaseLineIds": ["isl", "twl"],
     "showLabels": true,
-    "legend": "bottom-left",
+    "legend": "top-right",
     "showGrid": true,
     "snapToHalfGrid": true
   },

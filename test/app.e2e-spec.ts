@@ -43,7 +43,7 @@ describe("Transit map application (e2e)", () => {
     expect(svg).toContain('data-line-id="line-4"');
   });
 
-  it("lets users select Toronto TTC and returns its generated SVG", async () => {
+  it("lets users select Toronto Subway and returns its generated SVG", async () => {
     const page = await request(app.getHttpServer())
       .get("/maps")
       .expect("Content-Type", /text\/html/)
@@ -51,7 +51,7 @@ describe("Transit map application (e2e)", () => {
     expect(page.text).toContain('<div id="root"></div>');
 
     const response = await request(app.getHttpServer())
-      .get("/maps/svg?network=toronto-ttc")
+      .get("/maps/svg?network=toronto-subway")
       .expect("Content-Type", /image\/svg\+xml/)
       .expect(200);
     const svg =
@@ -71,7 +71,7 @@ describe("Transit map application (e2e)", () => {
     expect(page.text).toContain('/assets/');
 
     await request(app.getHttpServer())
-      .get("/maps/data?network=toronto-ttc")
+      .get("/maps/data?network=toronto-subway")
       .expect("Content-Type", /application\/json/)
       .expect(200)
       .expect(({ body }) => {

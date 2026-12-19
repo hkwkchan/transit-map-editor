@@ -5,7 +5,7 @@ import { generateTransitMapSvg, type TransitMapData } from "./transit-map.js";
 
 const readPreset = (filename: string): TransitMapData => {
   return JSON.parse(
-    readFileSync(join(process.cwd(), "src", filename), "utf8"),
+    readFileSync(join(process.cwd(), "data", filename), "utf8"),
   ) as TransitMapData;
 };
 
@@ -75,9 +75,8 @@ describe("generateTransitMapSvg", () => {
 
     const svg = generateTransitMapSvg(data);
 
-    expect(svg).toContain('<pattern id="hint-grid"');
-    expect(svg).toContain('width="42.5" height="40"');
-    expect(svg).toContain('fill="url(#hint-grid)"');
+    expect(svg).not.toContain('<pattern id="hint-grid"');
+    expect(svg).not.toContain('fill="url(#hint-grid)"');
     expect(svg).toContain('<rect data-station="Central"');
     expect(svg).toContain('x="420" y="284"');
     expect(svg).toContain('data-from="Central"');
@@ -331,7 +330,7 @@ describe("generateTransitMapSvg", () => {
 
   it("preserves straight Tsuen Wan, Kwun Tong, and Tseung Kwan O sections", () => {
     const svg = generateTransitMapSvg(
-      readPreset("hk-mtr-transit-map.json"),
+      readPreset("HK MTR.json"),
     );
 
     expect(svg).toContain(
@@ -345,6 +344,9 @@ describe("generateTransitMapSvg", () => {
     );
     expect(svg).toContain(
       'd="M 741.5 672.1 L 741.5 730" stroke="#00ab4e"',
+    );
+    expect(svg).toMatch(
+      /<g id="legend" transform="translate\([^,]+, 170\)"/,
     );
   });
 
@@ -366,13 +368,13 @@ describe("generateTransitMapSvg", () => {
     expect(neSvg).toMatch(/<text data-station="Mid"[^>]*text-anchor="middle"/);
 
     const ottawaSvg = generateTransitMapSvg(
-      readPreset("ottawa-o-train-transit-map.json"),
+      readPreset("Ottawa O-Train.json"),
     );
     expect(ottawaSvg).toContain('data-station="Bayview"');
     expect(ottawaSvg).toContain('data-station="South Keys"');
 
     const ttcSvg = generateTransitMapSvg(
-      readPreset("toronto-ttc-transit-map.json"),
+      readPreset("Toronto Subways.json"),
     );
     expect(ttcSvg).toContain('data-station="Vaughan Metropolitan Centre"');
     expect(ttcSvg).toContain('data-station="Kennedy"');

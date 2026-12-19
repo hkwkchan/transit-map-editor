@@ -11,7 +11,9 @@
     "showGrid": true,
     "snapToHalfGrid": true,
     "legend": "bottom-left",
-    "corridorBaseLineIds": ["line-1"],
+    "corridorBaseLineIds": [
+      "line-1"
+    ],
     "labelFontSize": 13,
     "legendFontSize": 13
   },
