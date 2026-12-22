@@ -80,11 +80,14 @@ export interface TransitMapConfig {
   showGrid?: boolean;
   snapToHalfGrid?: boolean;
   legend?: LegendPosition;
+  legendX: number;
+  legendY: number;
   labelFontSize: number;
   legendFontSize: number;
 }
 
 export interface TransitMapData {
+  label?: string;
   lines: TransitLine[];
   stationChineseNames?: Record<string, string>;
   stationPositions?: Record<string, StationPosition>;
@@ -92,6 +95,88 @@ export interface TransitMapData {
   interchanges?: InterchangeGroup[];
   config?: Partial<TransitMapConfig>;
 }
+
+export const placeInsertedStations = (
+  data: TransitMapData,
+  lineId: string,
+  anchor: string,
+  names: string[],
+  after: boolean,
+): void => {
+  const line = data.lines.find((item) => item.id === lineId);
+  if (!line || names.length === 0) return;
+
+  const config = data.config ?? {};
+  const gridX = Number(config.gridSizeX) || 85;
+  const gridY = Number(config.gridSizeY) || 80;
+  const padding = Number(config.padding) || 90;
+  const stepX = config.snapToHalfGrid ? gridX / 2 : gridX;
+  const stepY = config.snapToHalfGrid ? gridY / 2 : gridY;
+
+  data.stationPositions ??= {};
+  const oldIndex = line.stations.indexOf(anchor);
+  if (oldIndex < 0) return;
+
+  const inferDirection = (): { dx: number; dy: number } => {
+    const anchorPosition = data.stationPositions?.[anchor];
+    const neighbor = after
+      ? line.stations[oldIndex + 1]
+      : line.stations[oldIndex - 1];
+    const neighborPosition = neighbor ? data.stationPositions?.[neighbor] : undefined;
+    if (anchorPosition && neighborPosition) {
+      return {
+        dx: Math.sign(neighborPosition.x - anchorPosition.x),
+        dy: Math.sign(neighborPosition.y - anchorPosition.y),
+      };
+    }
+    return { dx: after ? 1 : -1, dy: 0 };
+  };
+
+  const direction = inferDirection();
+  const stationIndex = after ? oldIndex + 1 : oldIndex;
+  line.stations.splice(stationIndex, 0, ...names);
+
+  const allStations = line.stations;
+  let cursor = data.stationPositions[anchor];
+  if (!cursor) {
+    cursor = { x: padding + stepX * (oldIndex + 1), y: padding + stepY };
+    data.stationPositions[anchor] = cursor;
+  }
+
+  line.hints ??= {};
+  if (after) {
+    let base = cursor;
+    names.forEach((name) => {
+      const next = {
+        x: Number((base.x + direction.dx * stepX).toFixed(1)),
+        y: Number((base.y + direction.dy * stepY).toFixed(1)),
+      };
+      data.stationPositions![name] = next;
+      line.hints![name] = direction.dx > 0 ? 'E' : direction.dx < 0 ? 'W' : 'S';
+      base = next;
+    });
+  } else {
+    let base = cursor;
+    [...names].reverse().forEach((name) => {
+      const next = {
+        x: Number((base.x - direction.dx * stepX).toFixed(1)),
+        y: Number((base.y - direction.dy * stepY).toFixed(1)),
+      };
+      data.stationPositions![name] = next;
+      line.hints![name] = direction.dx > 0 ? 'W' : direction.dx < 0 ? 'E' : 'N';
+      base = next;
+    });
+  }
+
+  allStations.forEach((name) => {
+    if (!data.stationPositions![name]) {
+      data.stationPositions![name] = {
+        x: Number((padding + stepX * (allStations.indexOf(name) + 1)).toFixed(1)),
+        y: padding + stepY,
+      };
+    }
+  });
+};
 
 const DEFAULT_CONFIG: Required<TransitMapConfig> = {
   gridSizeX: 85,
@@ -106,6 +191,8 @@ const DEFAULT_CONFIG: Required<TransitMapConfig> = {
   showGrid: true,
   snapToHalfGrid: true,
   legend: 'bottom-right',
+  legendX: Number.NaN,
+  legendY: Number.NaN,
   labelFontSize: 11,
   legendFontSize: 12,
 };
@@ -186,8 +273,6 @@ const resolveConfig = (
   return {
     ...DEFAULT_CONFIG,
     ...partial,
-    showGrid: true,
-    snapToHalfGrid: true,
   };
 };
 
@@ -1422,29 +1507,68 @@ export const generateTransitMapSvg = (data: TransitMapData): string => {
         model.viewBoxX + model.width - legendWidth,
       ),
     );
+    const gridPeriodY = config.snapToHalfGrid
+      ? config.gridSizeY / 2
+      : config.gridSizeY;
+    const topGridY = config.padding + Math.max(
+      0,
+      Math.ceil((model.viewBoxY - config.padding) / gridPeriodY),
+    ) * gridPeriodY;
     let legendX = 24;
-    let legendY = 24;
-    switch (config.legend) {
-      case 'top-right':
-        legendX = rightLegendX;
-        legendY = 24;
-        break;
-      case 'bottom-left':
-        legendX = leftLegendX;
-        legendY = Math.max(24, model.height - legendHeight - 24);
-        break;
-      case 'bottom-right':
-        legendX = rightLegendX;
-        legendY = Math.max(24, model.height - legendHeight - 24);
-        break;
-      case 'top-left':
-      default:
-        legendX = leftLegendX;
-        legendY = 24;
-        break;
+    let legendY = topGridY;
+    if (Number.isFinite(config.legendX) && Number.isFinite(config.legendY)) {
+      legendX = Number(config.legendX);
+      legendY = Number(config.legendY);
+    } else {
+      switch (config.legend) {
+        case 'top-right':
+          legendX = rightLegendX;
+          legendY = topGridY;
+          break;
+        case 'bottom-left':
+          legendX = leftLegendX;
+          legendY = Math.max(24, model.height - legendHeight - 24);
+          break;
+        case 'bottom-right':
+          legendX = rightLegendX;
+          legendY = Math.max(24, model.height - legendHeight - 24);
+          break;
+        case 'top-left':
+        default:
+          legendX = leftLegendX;
+          legendY = topGridY;
+          break;
+      }
+
+      const candidates = [
+        { x: legendX, y: legendY },
+        { x: leftLegendX, y: topGridY },
+        { x: rightLegendX, y: topGridY },
+        { x: leftLegendX, y: Math.max(24, model.height - legendHeight - 24) },
+        { x: rightLegendX, y: Math.max(24, model.height - legendHeight - 24) },
+      ];
+      const stationAvoidance = (candidate: { x: number; y: number }) =>
+        model.stations.reduce((score, station) => {
+          const overlapX = Math.max(
+            0,
+            Math.min(candidate.x + legendWidth, station.px + config.stationRadius * 2) -
+              Math.max(candidate.x, station.px - config.stationRadius * 2),
+          );
+          const overlapY = Math.max(
+            0,
+            Math.min(candidate.y + legendHeight, station.py + config.stationRadius * 2) -
+              Math.max(candidate.y, station.py - config.stationRadius * 2),
+          );
+          return score + overlapX * overlapY;
+        }, 0);
+      if (stationAvoidance({ x: legendX, y: legendY }) > 0) {
+        const preferred = [...candidates].sort((a, b) => stationAvoidance(a) - stationAvoidance(b))[0];
+        legendX = preferred.x;
+        legendY = preferred.y;
+      }
     }
 
-    legend = `<g id="legend" transform="translate(${legendX}, ${legendY})">\n`;
+    legend = `<g id="legend" transform="translate(${legendX}, ${legendY})" data-legend-x="${legendX}" data-legend-y="${legendY}" style="cursor:move">\n`;
     lines.forEach((line, index) => {
       const y = index * 24;
       legend += `  <line x1="0" y1="${y}" x2="36" y2="${y}" stroke="${line.color}" stroke-width="8" />\n`;

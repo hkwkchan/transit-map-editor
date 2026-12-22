@@ -6,6 +6,14 @@ export interface TransitLine {
   color: string;
   stations: string[];
   hints?: Record<string, Hint>;
+  branches?: Array<{
+    id?: string;
+    name?: string;
+    from: string;
+    direction?: string;
+    hints?: Record<string, Hint>;
+    stations: string[];
+  }>;
 }
 
 export interface TransitMapData {

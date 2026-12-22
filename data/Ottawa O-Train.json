@@ -1,0 +1,233 @@
+{
+  "stationChineseNames": {
+    "Tunney's Pasture": "唐尼牧場",
+    "Bayview": "灣景",
+    "Pimisi": "皮米西",
+    "Lyon": "里昂",
+    "Parliament": "國會",
+    "Rideau": "里多",
+    "uOttawa": "渥太華大學",
+    "Lees": "利斯",
+    "Hurdman": "赫德曼",
+    "Tremblay": "特朗布萊",
+    "St-Laurent": "聖洛朗",
+    "Blair": "布萊爾",
+    "Corso Italia": "科索意大利",
+    "Dow's Lake": "道斯湖",
+    "Carleton": "卡爾頓大學",
+    "Mooney's Bay": "穆尼灣",
+    "Walkley": "沃克利",
+    "Greenboro": "格林伯勒",
+    "South Keys": "南基斯",
+    "Leitrim": "萊特里姆",
+    "Bowesville": "博斯維爾",
+    "Limebank": "萊姆班克",
+    "Uplands": "上地",
+    "Airport": "機場"
+  },
+  "config": {
+    "gridSizeX": 85,
+    "gridSizeY": 80,
+    "lineWidth": 10,
+    "cornerRadius": 24,
+    "stationRadius": 6,
+    "parallelOffset": 14,
+    "padding": 90,
+    "showLabels": true,
+    "showGrid": true,
+    "snapToHalfGrid": true,
+    "legendX": 855,
+    "legendY": 50
+  },
+  "lines": [
+    {
+      "id": "line-1",
+      "name": "Line 1 (Confederation)",
+      "color": "#d61a21",
+      "hints": {
+        "Rideau": {
+          "dx": 1,
+          "dy": 1
+        },
+        "uOttawa": {
+          "dx": 1,
+          "dy": 1
+        },
+        "Lees": {
+          "dx": 1,
+          "dy": 0
+        }
+      },
+      "stations": [
+        "Tunney's Pasture",
+        "Bayview",
+        "Pimisi",
+        "Lyon",
+        "Parliament",
+        "Rideau",
+        "uOttawa",
+        "Lees",
+        "Hurdman",
+        "Tremblay",
+        "St-Laurent",
+        "Blair"
+      ]
+    },
+    {
+      "id": "line-2",
+      "name": "Line 2 (Trillium)",
+      "color": "#619e31",
+      "hints": {
+        "Bayview": {
+          "dx": 0,
+          "dy": 1
+        },
+        "Carleton": {
+          "dx": 1,
+          "dy": 1
+        },
+        "Mooney's Bay": {
+          "dx": 0,
+          "dy": 1
+        },
+        "South Keys": {
+          "dx": 0,
+          "dy": 1
+        },
+        "Leitrim": {
+          "dx": -1,
+          "dy": 1
+        }
+      },
+      "stations": [
+        "Bayview",
+        "Corso Italia",
+        "Dow's Lake",
+        "Carleton",
+        "Mooney's Bay",
+        "Walkley",
+        "Greenboro",
+        "South Keys",
+        "Leitrim",
+        "Bowesville",
+        "Limebank"
+      ]
+    },
+    {
+      "id": "line-4",
+      "name": "Line 4 (Airport)",
+      "color": "#0095d9",
+      "parallelWith": {
+        "station": "South Keys",
+        "targetLineId": "line-2",
+        "offsetDir": {
+          "dx": -1,
+          "dy": 0
+        }
+      },
+      "stations": [
+        "South Keys",
+        "Uplands",
+        "Airport"
+      ]
+    }
+  ],
+  "stationPositions": {
+    "Tunney's Pasture": {
+      "x": 90,
+      "y": 90
+    },
+    "Bayview": {
+      "x": 175,
+      "y": 90
+    },
+    "Pimisi": {
+      "x": 260,
+      "y": 90
+    },
+    "Lyon": {
+      "x": 345,
+      "y": 90
+    },
+    "Parliament": {
+      "x": 430,
+      "y": 90
+    },
+    "Rideau": {
+      "x": 515,
+      "y": 90
+    },
+    "uOttawa": {
+      "x": 600,
+      "y": 170
+    },
+    "Lees": {
+      "x": 685,
+      "y": 250
+    },
+    "Hurdman": {
+      "x": 770,
+      "y": 250
+    },
+    "Tremblay": {
+      "x": 855,
+      "y": 250
+    },
+    "St-Laurent": {
+      "x": 940,
+      "y": 250
+    },
+    "Blair": {
+      "x": 1025,
+      "y": 250
+    },
+    "Corso Italia": {
+      "x": 175,
+      "y": 170
+    },
+    "Dow's Lake": {
+      "x": 175,
+      "y": 250
+    },
+    "Carleton": {
+      "x": 175,
+      "y": 330
+    },
+    "Mooney's Bay": {
+      "x": 260,
+      "y": 410
+    },
+    "Walkley": {
+      "x": 260,
+      "y": 490
+    },
+    "Greenboro": {
+      "x": 260,
+      "y": 570
+    },
+    "Leitrim": {
+      "x": 260,
+      "y": 730
+    },
+    "Bowesville": {
+      "x": 175,
+      "y": 810
+    },
+    "Limebank": {
+      "x": 90,
+      "y": 890
+    },
+    "Uplands": {
+      "x": 175,
+      "y": 650
+    },
+    "Airport": {
+      "x": 90,
+      "y": 650
+    },
+    "South Keys": {
+      "x": 260,
+      "y": 650
+    }
+  }
+}

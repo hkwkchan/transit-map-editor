@@ -1,8 +1,55 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  autoUpdate,
+  flip,
+  FloatingPortal,
+  offset,
+  shift,
+  useFloating,
+} from '@floating-ui/react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Download,
+  GitBranch,
+  MarginTop,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Route,
+  Save,
+  Settings2,
+  Trash2,
+  Unlink,
+  Upload,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import type { TransitMapData, TransitLine } from './types';
 
-const progressKey = 'transit-map-editor:new-map-progress';
-const directions = ['', 'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const CREATE_NEW_MAP = '__create_new_map__';
+
+const LINE_COLOR_OPTIONS = [
+  { name: 'Red', value: '#dc2626' },
+  { name: 'Orange', value: '#ea580c' },
+  { name: 'Amber', value: '#d97706' },
+  { name: 'Yellow', value: '#ca8a04' },
+  { name: 'Lime', value: '#65a30d' },
+  { name: 'Green', value: '#16a34a' },
+  { name: 'Emerald', value: '#059669' },
+  { name: 'Teal', value: '#0d9488' },
+  { name: 'Cyan', value: '#0891b2' },
+  { name: 'Sky', value: '#0284c7' },
+  { name: 'Blue', value: '#2563eb' },
+  { name: 'Indigo', value: '#4f46e5' },
+  { name: 'Violet', value: '#7c3aed' },
+  { name: 'Purple', value: '#9333ea' },
+  { name: 'Fuchsia', value: '#c026d3' },
+  { name: 'Pink', value: '#db2777' },
+  { name: 'Rose', value: '#e11d48' },
+];
 
 const clone = <T,>(value: T): T => {
   return JSON.parse(JSON.stringify(value));
@@ -23,45 +70,141 @@ const defaultNewMap = (): TransitMapData => {
       snapToHalfGrid: true,
       legend: 'bottom-left',
     },
-    lines: [{ id: 'line-1', name: 'Line 1', color: '#1677ff', stations: [] }],
+    lines: [{ id: 'line-1', name: 'Line 1', color: '#1677ff', stations: ['Dummy 1', 'Dummy 2'] }],
   };
 };
 
 const App = () => {
   const [network, setNetwork] = useState('ottawa');
+  const [networks, setNetworks] = useState<Array<{ name: string; label: string }>>([]);
   const [mapData, setMapData] = useState<TransitMapData | null>(null);
   const [svg, setSvg] = useState('');
-  const [status, setStatus] = useState('Loading...');
-  const [regionName, setRegionName] = useState('');
+  const [status, setStatus] = useState('');
+  const [zoom, setZoom] = useState(1);
+  const [mapFileName, setMapFileName] = useState('');
   const [activeLineIndex, setActiveLineIndex] = useState(0);
   const [stationBatch, setStationBatch] = useState('');
   const [direction, setDirection] = useState('');
-  const [labelAngle, setLabelAngle] = useState('');
-  const [selectedStation, setSelectedStation] = useState('');
+  const [svgPopover, setSvgPopover] = useState<{
+    kind: 'station' | 'segment' | 'line' | 'station-delete' | 'line-delete' | 'segment-delete' | 'map-delete';
+    name: string;
+    x: number;
+    y: number;
+    clientX?: number;
+    clientY?: number;
+    from?: string;
+    to?: string;
+  } | null>(null);
+  const [popoverValue, setPopoverValue] = useState('');
+  const [popoverColor, setPopoverColor] = useState('#1677ff');
+  const [popoverBatch, setPopoverBatch] = useState('');
   const previewRef = useRef<HTMLDivElement>(null);
+  const dummyDragMovedRef = useRef(false);
+  const { refs, floatingStyles } = useFloating({
+    open: Boolean(svgPopover),
+    placement: 'right-start',
+    middleware: [offset(8), flip({ padding: 8 }), shift({ padding: 8 })],
+    whileElementsMounted: autoUpdate,
+  });
   const mapDataRef = useRef(mapData);
   mapDataRef.current = mapData;
 
+  useEffect(() => {
+    if (!svgPopover) return;
+    if (svgPopover.clientX !== undefined && svgPopover.clientY !== undefined) {
+      refs.setPositionReference({
+        getBoundingClientRect: () => new DOMRect(svgPopover.clientX!, svgPopover.clientY!, 1, 1),
+      });
+      return;
+    }
+    const rect = previewRef.current?.getBoundingClientRect();
+    const clientX = (rect?.left ?? 0) + svgPopover.x - 12;
+    const clientY = (rect?.top ?? 0) + svgPopover.y - 12;
+    refs.setPositionReference({
+      getBoundingClientRect: () => new DOMRect(clientX, clientY, 1, 1),
+    });
+  }, [svgPopover, refs]);
+
   const activeLine = mapData?.lines[activeLineIndex] ?? null;
 
+  const preserveSvgStationPositions = (data: TransitMapData) => {
+    const next = clone(data);
+    next.stationPositions ??= {};
+    previewRef.current?.querySelectorAll('[data-station]').forEach((element) => {
+      const stationName = (element as HTMLElement).dataset.station;
+      if (!stationName || next.stationPositions?.[stationName]) return;
+      const x = Number((element as HTMLElement).dataset.positionX);
+      const y = Number((element as HTMLElement).dataset.positionY);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      next.stationPositions![stationName] = { x, y };
+    });
+    return next;
+  };
+
   const preview = async (data: TransitMapData) => {
-    setStatus('Generating preview...');
+    const sanitized = clone(data);
+    sanitized.lines.forEach((line) => {
+      if (!line.branches) return;
+      line.branches = line.branches
+        .filter((branch) =>
+          line.stations.includes(branch.from) &&
+          branch.stations.length > 0 &&
+          branch.stations.every((name) => name !== ''),
+        );
+    });
+    const hasRenderableLine = sanitized.lines.some((line) => line.stations.length >= 2);
+    if (!hasRenderableLine) {
+      setSvg('');
+      setStatus('Add at least two stations to preview');
+      return;
+    }
     try {
+      const previewData = preserveSvgStationPositions(sanitized);
+      previewData.lines = previewData.lines.filter((line) => line.stations.length >= 2);
+      type LineWithBranches = TransitLine & {
+        branches?: Array<{ from: string; stations: string[] }>;
+      };
+      const renderableStations = new Set(
+        previewData.lines.flatMap((line) => [
+          ...line.stations,
+          ...((line as LineWithBranches).branches?.flatMap((branch) =>
+            branch.stations[0] === branch.from
+              ? branch.stations
+              : [branch.from, ...branch.stations],
+          ) ?? []),
+        ]),
+      );
+      if (previewData.stationPositions) {
+        previewData.stationPositions = Object.fromEntries(
+          Object.entries(previewData.stationPositions)
+            .filter(([name]) => renderableStations.has(name)),
+        );
+      }
+      if (previewData.stationLabelAngles) {
+        previewData.stationLabelAngles = Object.fromEntries(
+          Object.entries(previewData.stationLabelAngles)
+            .filter(([name]) => renderableStations.has(name)),
+        );
+      }
+      if (previewData.interchanges) {
+        previewData.interchanges = previewData.interchanges.filter((group) =>
+          group.stations.every((name) => renderableStations.has(name)),
+        );
+      }
       const response = await fetch('/maps/svg', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: JSON.stringify(previewData),
       });
       if (!response.ok) throw new Error('The map could not be generated');
       setSvg(await response.text());
-      setStatus('Preview updated');
+      setStatus('');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Preview failed');
     }
   };
 
   const loadPreset = async (name: string) => {
-    setStatus('Loading...');
     const response = await fetch(`/maps/data?network=${encodeURIComponent(name)}`);
     if (!response.ok) {
       setStatus('Could not load network');
@@ -73,30 +216,57 @@ const App = () => {
     data.config.snapToHalfGrid = true;
     setMapData(data);
     setActiveLineIndex(0);
-    setSelectedStation(data.lines[0]?.stations[0] ?? '');
+    setMapFileName(name);
     await preview(data);
   };
 
   useEffect(() => {
-    void loadPreset('ottawa');
+    const loadNetworks = async () => {
+      try {
+        const response = await fetch('/maps/networks');
+        if (!response.ok) throw new Error('Could not load available maps');
+        const available = await response.json() as Array<{ name: string; label: string }>;
+        setNetworks(available);
+        if (available.length > 0) {
+          const defaultNetwork = available.find((item) => item.name === 'Ottawa O-Train')?.name ?? available[0].name;
+          setNetwork(defaultNetwork);
+        }
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : 'Could not load available maps');
+      }
+    };
+    void loadNetworks();
   }, []);
 
   useEffect(() => {
-    if (network === 'new') {
-      setMapData(defaultNewMap());
+    if (network === CREATE_NEW_MAP) {
+      const next = defaultNewMap();
+      const config = next.config ?? {};
+      const gridX = Number(config.gridSizeX) || 85;
+      const gridY = Number(config.gridSizeY) || 80;
+      const padding = Number(config.padding) || 90;
+      const stepX = config.snapToHalfGrid ? gridX / 2 : gridX;
+      const centerX = padding + stepX * 3;
+      const centerY = padding + gridY;
+      next.stationPositions = {
+        'Dummy 1': { x: centerX - stepX, y: centerY },
+        'Dummy 2': { x: centerX, y: centerY },
+      };
+      setMapData(next);
+      setMapFileName('');
       setActiveLineIndex(0);
       setDirection('');
       setStationBatch('');
-      setSelectedStation('');
-      setSvg('');
+      void preview(next);
       return;
     }
-    if (network !== 'ottawa' && network !== 'hk-mtr' && network !== 'toronto-ttc') return;
+    if (!networks.some((item) => item.name === network)) return;
     void loadPreset(network);
-  }, [network]);
+  }, [network, networks]);
 
   useEffect(() => {
     if (!svg || !previewRef.current) return;
+    setSvgPopover(null);
     const svgElement = previewRef.current.querySelector('svg');
     if (!svgElement) return;
 
@@ -117,6 +287,41 @@ const App = () => {
         y: Number((padding + Math.round((y - padding) / (gridY / 2)) * (gridY / 2)).toFixed(1)),
       };
     };
+
+    const legend = svgElement.querySelector('#legend');
+    legend?.addEventListener('pointerdown', (event) => {
+      const pointerEvent = event as PointerEvent;
+      pointerEvent.preventDefault();
+      const start = pointFromEvent(pointerEvent);
+      const legendX = Number((legend as HTMLElement).dataset.legendX);
+      const legendY = Number((legend as HTMLElement).dataset.legendY);
+      if (!Number.isFinite(legendX) || !Number.isFinite(legendY)) return;
+      const offset = { x: start.x - legendX, y: start.y - legendY };
+
+      const onMove = (moveEvent: PointerEvent) => {
+        const point = pointFromEvent(moveEvent);
+        const snapped = snap(point.x - offset.x, point.y - offset.y);
+        legend.setAttribute('transform', `translate(${snapped.x}, ${snapped.y})`);
+      };
+      const onUp = (upEvent: PointerEvent) => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        const point = pointFromEvent(upEvent);
+        const snapped = snap(point.x - offset.x, point.y - offset.y);
+        setMapData((current) => {
+          if (!current) return current;
+          const next = clone(current);
+          next.config ??= {};
+          next.config.legendX = snapped.x;
+          next.config.legendY = snapped.y;
+          setStatus(`Legend positioned at (${snapped.x}, ${snapped.y})`);
+          void preview(next);
+          return next;
+        });
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp, { once: true });
+    });
 
     previewRef.current.querySelectorAll('circle[data-station], rect[data-station]').forEach((element) => {
       element.addEventListener('pointerdown', (event) => {
@@ -202,6 +407,7 @@ const App = () => {
 
         const onMove = (moveEvent: PointerEvent) => {
           moved = true;
+          dummyDragMovedRef.current = true;
           const point = pointFromEvent(moveEvent);
           const unsnapped = snap(point.x - offset.x, point.y - offset.y);
           ghost.setAttribute('cx', String(unsnapped.x));
@@ -242,44 +448,59 @@ const App = () => {
               return next;
             });
           } else {
-            setSelectedStation(stationName);
+            setPopoverBatch('');
+            const lineIndex = mapDataRef.current?.lines.findIndex((line) =>
+              line.stations.includes(stationName) ||
+              line.branches?.some((branch) =>
+                branch.from === stationName || branch.stations.includes(stationName),
+              ),
+            ) ?? -1;
+            if (lineIndex >= 0) setActiveLineIndex(lineIndex);
+            const rect = previewRef.current!.getBoundingClientRect();
+            setPopoverValue(stationName);
+            setSvgPopover({
+              kind: 'station',
+              name: stationName,
+              x: upEvent.clientX - rect.left + 12,
+              y: upEvent.clientY - rect.top + 12,
+            });
           }
         };
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp, { once: true });
       });
     });
+    svgElement.querySelectorAll('path[data-line-id]').forEach((element) => {
+      element.addEventListener('click', (event) => {
+        const lineId = (element as HTMLElement).dataset.lineId;
+        const from = (element as HTMLElement).dataset.from;
+        const to = (element as HTMLElement).dataset.to;
+        if (!lineId || !from || !to) return;
+        const lineIndex = mapDataRef.current?.lines.findIndex((line) =>
+          line.id === lineId ||
+          line.branches?.some((branch) => branch.id === lineId) ||
+          (line.stations.includes(from) && line.stations.includes(to)) ||
+          line.branches?.some((branch) =>
+            branch.stations.includes(from) && branch.stations.includes(to),
+          ),
+        ) ?? -1;
+        if (lineIndex < 0) return;
+        const line = mapDataRef.current?.lines[lineIndex];
+        if (!line) return;
+        setActiveLineIndex(lineIndex);
+        const rect = previewRef.current!.getBoundingClientRect();
+        const pointerEvent = event as PointerEvent;
+        setSvgPopover({
+          kind: 'segment',
+          name: lineId,
+          x: pointerEvent.clientX - rect.left + 12,
+          y: pointerEvent.clientY - rect.top + 12,
+          from,
+          to,
+        });
+      });
+    });
   }, [svg]);
-
-  const saveProgress = () => {
-    if (!mapData) return;
-    localStorage.setItem(progressKey, JSON.stringify({
-      regionName,
-      activeLineIndex,
-      mapData,
-      direction,
-    }));
-    setStatus('Progress saved in this browser');
-  };
-
-  const restoreProgress = () => {
-    const saved = localStorage.getItem(progressKey);
-    if (!saved) {
-      setStatus('No saved progress found');
-      return;
-    }
-    try {
-      const progress = JSON.parse(saved);
-      setRegionName(progress.regionName ?? '');
-      setActiveLineIndex(progress.activeLineIndex ?? 0);
-      setDirection(progress.direction ?? '');
-      setMapData(progress.mapData);
-      void preview(progress.mapData);
-      setStatus('Saved progress restored');
-    } catch {
-      setStatus('Saved progress is invalid');
-    }
-  };
 
   const vectors = (directionName: string) => {
     return {
@@ -355,7 +576,7 @@ const App = () => {
       setStatus('Enter one or more station names');
       return;
     }
-    const next = clone(mapData);
+    let next = preserveSvgStationPositions(mapData);
     const line = next.lines[activeLineIndex];
     if (!line) return;
     const previous = [...line.stations];
@@ -375,48 +596,514 @@ const App = () => {
 
   const addLine = () => {
     if (!mapData) return;
-    const active = mapData.lines[activeLineIndex];
-    if (!active || active.stations.length < 2) {
-      setStatus('Add at least two stations before adding another line');
-      return;
-    }
     const next = clone(mapData);
     const index = next.lines.length;
     const palette = ['#1677ff', '#d61a21', '#619e31', '#0095d9', '#ff9800', '#7b61ff'];
+    const existingIds = new Set(next.lines.map((line) => line.id));
+    let lineNumber = index + 1;
+    while (existingIds.has(`line-${lineNumber}`)) lineNumber += 1;
+    const firstDummyNumber = (lineNumber - 1) * 2 + 1;
+    const config = next.config ?? {};
+    const gridX = Number(config.gridSizeX) || 85;
+    const gridY = Number(config.gridSizeY) || 80;
+    const padding = Number(config.padding) || 90;
+    const stepX = config.snapToHalfGrid ? gridX / 2 : gridX;
+    const positions = Object.values(next.stationPositions ?? {});
+    let centerX = padding + stepX * 3;
+    let centerY = padding + gridY;
+    if (positions.length > 0) {
+      const xs = positions.map((position) => position.x);
+      const ys = positions.map((position) => position.y);
+      centerX = (Math.min(...xs) + Math.max(...xs)) / 2;
+      centerY = (Math.min(...ys) + Math.max(...ys)) / 2;
+    }
+    centerX = Number((padding + Math.round((centerX - padding) / stepX) * stepX).toFixed(1));
+    centerY = Number((padding + Math.round((centerY - padding) / (config.snapToHalfGrid ? gridY / 2 : gridY)) * (config.snapToHalfGrid ? gridY / 2 : gridY)).toFixed(1));
+    const firstName = `Dummy ${firstDummyNumber}`;
+    const secondName = `Dummy ${firstDummyNumber + 1}`;
+    next.stationPositions ??= {};
+    next.stationPositions[firstName] = { x: centerX - stepX / 2, y: centerY };
+    next.stationPositions[secondName] = { x: centerX + stepX / 2, y: centerY };
     next.lines.push({
-      id: `line-${index + 1}`,
-      name: `Line ${index + 1}`,
+      id: `line-${lineNumber}`,
+      name: `Line ${lineNumber}`,
       color: palette[index % palette.length],
-      stations: [],
+      stations: [firstName, secondName],
     });
     setMapData(next);
     setActiveLineIndex(index);
-    setSelectedStation('');
+    setStatus(`Line ${lineNumber} added - click a station to name it`);
+    void preview(next);
   };
 
   const removeStation = (name: string) => {
     if (!mapData) return;
     const next = clone(mapData);
-    const line = next.lines[activeLineIndex];
-    line.stations = line.stations.filter((station) => station !== name);
-    if (line.hints) delete line.hints[name];
-    if (next.stationPositions) delete next.stationPositions[name];
+    next.lines.forEach((line) => {
+      line.stations = line.stations.filter((station) => station !== name);
+      if (line.hints) delete line.hints[name];
+      if (line.branches) {
+        line.branches = line.branches
+          .filter((branch) => branch.from !== name)
+          .map((branch) => ({
+            ...branch,
+            stations: branch.stations.filter((station) => station !== name),
+          }))
+          .filter((branch) => branch.stations.length > 0);
+        line.branches.forEach((branch) => {
+          if (branch.hints) delete branch.hints[name];
+        });
+      }
+    });
+    next.interchanges?.forEach((group) => {
+      group.stations = group.stations.filter((station) => station !== name);
+    });
+    next.interchanges = next.interchanges?.filter((group) => group.stations.length >= 2);
+    const stillUsed = next.lines.some((line) =>
+      line.stations.includes(name) ||
+      line.branches?.some((branch) =>
+        branch.from === name || branch.stations.includes(name),
+      ),
+    );
+    if (!stillUsed) {
+      if (next.stationPositions) delete next.stationPositions[name];
+      if (next.stationChineseNames) delete next.stationChineseNames[name];
+      if (next.stationLabelAngles) delete next.stationLabelAngles[name];
+    }
     setMapData(next);
     void preview(next);
+    setStatus(`Removed station ${name}`);
   };
 
   const removeLine = (index: number) => {
     if (!mapData) return;
+    const lineName = mapData.lines[index]?.name ?? `Line ${index + 1}`;
     const next = clone(mapData);
+    const removedId = next.lines[index]?.id;
     next.lines.splice(index, 1);
+    if (removedId && next.config && Array.isArray(next.config.corridorBaseLineIds)) {
+      next.config.corridorBaseLineIds =
+        next.config.corridorBaseLineIds.filter((lineId) => lineId !== removedId);
+    }
     const nextIndex = next.lines.length === 0 ? 0 : Math.min(index, next.lines.length - 1);
-    setMapData(next.lines.length ? next : defaultNewMap());
+    const updated = next.lines.length ? next : defaultNewMap();
+    setMapData(updated);
     setActiveLineIndex(nextIndex);
+    setStatus(`Removed line ${lineName}`);
+    void preview(updated);
+  };
+
+  const requestRemoveStation = (name: string, event: { clientX: number; clientY: number }) => {
+    setSvgPopover({
+      kind: 'station-delete',
+      name,
+      x: 0,
+      y: 0,
+      clientX: event.clientX,
+      clientY: event.clientY,
+    });
+  };
+
+  const requestRemoveLine = (index: number, event: { clientX: number; clientY: number }) => {
+    const line = mapData?.lines[index];
+    if (!line) return;
+    setSvgPopover({
+      kind: 'line-delete',
+      name: line.id,
+      x: 0,
+      y: 0,
+      clientX: event.clientX,
+      clientY: event.clientY,
+    });
   };
 
   const editLine = (index: number) => {
     setActiveLineIndex(index);
-    setSelectedStation(mapData?.lines[index].stations[0] ?? '');
+  };
+
+  const renameSvgStation = () => {
+    if (!svgPopover || svgPopover.kind !== 'station') return;
+    const oldName = svgPopover.name;
+    const newName = popoverValue.trim();
+    if (!newName) {
+      setStatus('Station name cannot be empty');
+      return;
+    }
+    setMapData((current) => {
+      if (!current) return current;
+      const duplicate = current.lines.some((line) =>
+        line.stations.some((station) =>
+          station !== oldName && station.toLowerCase() === newName.toLowerCase(),
+        ) ||
+        line.branches?.some((branch) =>
+          branch.from !== oldName && branch.from.toLowerCase() === newName.toLowerCase() ||
+          branch.stations.some((station) =>
+            station !== oldName && station.toLowerCase() === newName.toLowerCase(),
+          ),
+        ),
+      );
+      if (duplicate) {
+        setStatus(`A station named ${newName} already exists`);
+        return current;
+      }
+      const next = clone(current);
+      next.lines.forEach((line) => {
+        line.stations = line.stations.map((station) => station === oldName ? newName : station);
+        if (line.hints && oldName in line.hints) {
+          line.hints[newName] = line.hints[oldName];
+          delete line.hints[oldName];
+        }
+        line.branches?.forEach((branch) => {
+          if (branch.from === oldName) branch.from = newName;
+          branch.stations = branch.stations.map((station) =>
+            station === oldName ? newName : station,
+          );
+          if (branch.hints && oldName in branch.hints) {
+            branch.hints[newName] = branch.hints[oldName];
+            delete branch.hints[oldName];
+          }
+        });
+      });
+      next.interchanges?.forEach((group) => {
+        group.stations = group.stations.map((station) => station === oldName ? newName : station);
+      });
+      for (const key of ['stationChineseNames', 'stationPositions', 'stationLabelAngles'] as const) {
+        const record = next[key];
+        if (record && oldName in record) {
+          record[newName] = record[oldName];
+          delete record[oldName];
+        }
+      }
+      setSvgPopover(null);
+      setStatus(`Renamed ${oldName} to ${newName}`);
+      void preview(next);
+      return next;
+    });
+  };
+
+  const insertSvgStations = (before: boolean) => {
+    if (!svgPopover || svgPopover.kind !== 'station') return;
+    const additions = popoverBatch
+      .split(/[\n,;]/)
+      .map((name) => name.trim())
+      .filter((name, index, names) =>
+        name && names.findIndex((item) => item.toLowerCase() === name.toLowerCase()) === index,
+      );
+    if (additions.length === 0) {
+      setStatus('Enter one or more station names');
+      return;
+    }
+    if (!mapData) return;
+    let next = preserveSvgStationPositions(mapData);
+    const lineIndex = next.lines.findIndex((line) =>
+      line.stations.includes(svgPopover.name) ||
+      line.branches?.some((branch) =>
+        branch.from === svgPopover.name || branch.stations.includes(svgPopover.name),
+      ),
+    );
+    const line = next.lines[lineIndex];
+    if (!line) return;
+    setActiveLineIndex(lineIndex);
+    const branch = line.branches?.find((item) =>
+      item.from === svgPopover.name || item.stations.includes(svgPopover.name),
+    );
+    const stations = branch ? branch.stations : line.stations;
+    const unique = additions.filter((name) =>
+      !line.stations.some((station) => station.toLowerCase() === name.toLowerCase()) &&
+      !line.branches?.some((item) =>
+        item.from.toLowerCase() === name.toLowerCase() ||
+        item.stations.some((station) => station.toLowerCase() === name.toLowerCase()),
+      ),
+    );
+    if (unique.length === 0) {
+      setStatus('Those stations have already been added');
+      return;
+    }
+    const config = next.config ?? {};
+    const gridX = Number(config.gridSizeX) || 85;
+    const gridY = Number(config.gridSizeY) || 80;
+    const padding = Number(config.padding) || 90;
+    const stepX = config.snapToHalfGrid ? gridX / 2 : gridX;
+    const stepY = config.snapToHalfGrid ? gridY / 2 : gridY;
+    next.stationPositions ??= {};
+    const occupied = new Set(
+      Object.values(next.stationPositions).map((position) =>
+        `${Math.round(position.x / stepX)},${Math.round(position.y / stepY)}`,
+      ),
+    );
+    let anchorPosition = next.stationPositions[svgPopover.name];
+    if (!anchorPosition) {
+      let best = { x: padding + stepX, y: padding + stepY };
+      let bestDistance = -1;
+      for (let y = padding; y <= padding + gridY * 10; y += stepY) {
+        for (let x = padding; x <= padding + gridX * 10; x += stepX) {
+          const key = `${Math.round(x / stepX)},${Math.round(y / stepY)}`;
+          if (occupied.has(key)) continue;
+          const distance = Object.values(next.stationPositions).reduce((total, position) =>
+            total + Math.hypot(position.x - x, position.y - y), 0);
+          if (distance > bestDistance) {
+            bestDistance = distance;
+            best = { x, y };
+          }
+        }
+      }
+      anchorPosition = best;
+    }
+    next.stationPositions[svgPopover.name] = anchorPosition;
+    occupied.add(`${Math.round(anchorPosition.x / stepX)},${Math.round(anchorPosition.y / stepY)}`);
+
+    const foundIndex = stations.indexOf(svgPopover.name);
+    const oldIndex = foundIndex >= 0 ? foundIndex : 0;
+    const neighborBeforeName = oldIndex > 0 ? stations[oldIndex - 1] : '';
+    const neighborAfterName = oldIndex + 1 < stations.length ? stations[oldIndex + 1] : '';
+    const directionForHint = (dx: number, dy: number) => {
+      if (dx === 0 && dy < 0) return 'N';
+      if (dx > 0 && dy < 0) return 'NE';
+      if (dx > 0 && dy === 0) return 'E';
+      if (dx > 0 && dy > 0) return 'SE';
+      if (dx === 0 && dy > 0) return 'S';
+      if (dx < 0 && dy > 0) return 'SW';
+      if (dx < 0 && dy === 0) return 'W';
+      return 'NW';
+    };
+    const targetHints = branch
+      ? (branch.hints ??= {})
+      : (line.hints ??= {});
+    if (before) {
+      stations.splice(oldIndex, 0, ...unique);
+      let dx = -1;
+      let dy = 0;
+      const neighborPosition = neighborBeforeName ? next.stationPositions?.[neighborBeforeName] : undefined;
+      if (neighborPosition) {
+        dx = Math.sign(anchorPosition.x - neighborPosition.x) || -1;
+        dy = Math.sign(anchorPosition.y - neighborPosition.y);
+      }
+      let base = anchorPosition;
+      [...unique].reverse().forEach((name) => {
+        if (next.stationPositions?.[name]) {
+          targetHints[name] = directionForHint(-dx, -dy);
+          return;
+        }
+        base = { x: base.x - dx * stepX, y: base.y - dy * stepY };
+        let candidateKey = `${Math.round(base.x / stepX)},${Math.round(base.y / stepY)}`;
+        while (occupied.has(candidateKey)) {
+          base = { x: base.x, y: base.y + stepY };
+          candidateKey = `${Math.round(base.x / stepX)},${Math.round(base.y / stepY)}`;
+        }
+        next.stationPositions![name] = base;
+        occupied.add(candidateKey);
+        targetHints[name] = directionForHint(-dx, -dy);
+      });
+    } else {
+      stations.splice(oldIndex + 1, 0, ...unique);
+      let dx = 1;
+      let dy = 0;
+      const neighborPosition = neighborAfterName ? next.stationPositions?.[neighborAfterName] : undefined;
+      if (neighborPosition) {
+        dx = Math.sign(neighborPosition.x - anchorPosition.x) || 1;
+        dy = Math.sign(neighborPosition.y - anchorPosition.y);
+      }
+      let base = anchorPosition;
+      unique.forEach((name) => {
+        if (next.stationPositions?.[name]) {
+          targetHints[name] = directionForHint(dx, dy);
+          return;
+        }
+        base = { x: base.x + dx * stepX, y: base.y + dy * stepY };
+        let candidateKey = `${Math.round(base.x / stepX)},${Math.round(base.y / stepY)}`;
+        while (occupied.has(candidateKey)) {
+          base = { x: base.x, y: base.y + stepY };
+          candidateKey = `${Math.round(base.x / stepX)},${Math.round(base.y / stepY)}`;
+        }
+        next.stationPositions![name] = base;
+        occupied.add(candidateKey);
+        targetHints[name] = directionForHint(dx, dy);
+      });
+    }
+
+    setPopoverBatch('');
+    setSvgPopover(null);
+    setMapData(next);
+    setStatus(`Added ${unique.length} station${unique.length === 1 ? '' : 's'}`);
+    void preview(next);
+  };
+
+  const addBranchStations = () => {
+    if (!svgPopover || svgPopover.kind !== 'station' || !mapData) return;
+    const additions = popoverBatch
+      .split(/[\n,;]/)
+      .map((name) => name.trim())
+      .filter((name, index, names) =>
+        name && names.findIndex((item) => item.toLowerCase() === name.toLowerCase()) === index,
+      );
+    if (additions.length === 0) {
+      setStatus('Enter one or more branch station names');
+      return;
+    }
+
+    let next = preserveSvgStationPositions(mapData);
+    const lineIndex = next.lines.findIndex((line) =>
+      line.stations.includes(svgPopover.name) ||
+      line.branches?.some((branch) =>
+        branch.from === svgPopover.name || branch.stations.includes(svgPopover.name),
+      ),
+    );
+    const line = next.lines[lineIndex];
+    if (!line) return;
+
+    const unique = additions.filter((name) =>
+      !line.stations.includes(name) &&
+      !line.branches?.some((branch) =>
+        branch.from === name || branch.stations.includes(name),
+      ),
+    );
+    if (unique.length === 0) {
+      setStatus('Those stations already exist');
+      return;
+    }
+
+    line.branches ??= [];
+    let branch = line.branches.find((item) =>
+      item.from === svgPopover.name ||
+      item.stations.includes(svgPopover.name),
+    );
+    if (!branch) {
+      const branchNumber = line.branches.length + 1;
+      let branchId = `${line.id}-branch-${branchNumber}`;
+      while (next.lines.some((item) => item.id === branchId || item.branches?.some((branchItem) => branchItem.id === branchId))) {
+        branchId = `${line.id}-branch-${branchNumber + 1}`;
+        break;
+      }
+      branch = {
+        id: branchId,
+        name: `${line.name} branch ${branchNumber}`,
+        from: svgPopover.name,
+        direction: 'SE',
+        stations: [],
+      };
+      line.branches.push(branch);
+    }
+
+    const config = next.config ?? {};
+    const gridX = Number(config.gridSizeX) || 85;
+    const gridY = Number(config.gridSizeY) || 80;
+    const padding = Number(config.padding) || 90;
+    const stepX = config.snapToHalfGrid ? gridX / 2 : gridX;
+    const stepY = config.snapToHalfGrid ? gridY / 2 : gridY;
+    next.stationPositions ??= {};
+    let base = next.stationPositions[branch.from] ??
+      next.stationPositions[svgPopover.name] ??
+      { x: padding + stepX, y: padding + stepY };
+    const lastBranchStation = branch.stations.at(-1);
+    if (lastBranchStation && next.stationPositions[lastBranchStation]) {
+      base = next.stationPositions[lastBranchStation];
+    }
+
+    unique.forEach((name) => {
+      branch!.stations.push(name);
+      if (next.stationPositions?.[name]) return;
+      base = { x: base.x + stepX, y: base.y + stepY };
+      next.stationPositions![name] = { ...base };
+    });
+
+    setActiveLineIndex(lineIndex);
+    setPopoverBatch('');
+    setSvgPopover(null);
+    setMapData(next);
+    setStatus(`Added ${unique.length} branch station${unique.length === 1 ? '' : 's'}`);
+    void preview(next);
+  };
+
+  const applySvgLineChanges = () => {
+    if (!svgPopover || svgPopover.kind !== 'line') return;
+    setMapData((current) => {
+      if (!current) return current;
+      const next = clone(current);
+      const line = next.lines.find((item) => item.id === svgPopover.name);
+      if (!line) return current;
+      const name = popoverValue.trim();
+      if (name) line.name = name;
+      line.color = popoverColor;
+      setSvgPopover(null);
+      setStatus(`Updated ${line.name}`);
+      void preview(next);
+      return next;
+    });
+  };
+
+  const removeSvgSelection = () => {
+    if (!svgPopover) return;
+    if (svgPopover.kind === 'station') {
+      setSvgPopover({
+        kind: 'station-delete',
+        name: svgPopover.name,
+        x: svgPopover.x,
+        y: svgPopover.y,
+        clientX: svgPopover.clientX,
+        clientY: svgPopover.clientY,
+      });
+    } else {
+      const index = mapData?.lines.findIndex((line) => line.id === svgPopover.name) ?? -1;
+      if (index >= 0) {
+        setSvgPopover({
+          kind: 'line-delete',
+          name: svgPopover.name,
+          x: svgPopover.x,
+          y: svgPopover.y,
+          clientX: svgPopover.clientX,
+          clientY: svgPopover.clientY,
+        });
+      }
+    }
+  };
+
+  const disconnectSvgSegment = () => {
+    if (!svgPopover || svgPopover.kind !== 'segment-delete' || !mapData) return;
+    const name = svgPopover.to;
+    const from = svgPopover.from;
+    if (!name || !from) return;
+    const next = clone(mapData);
+    const line = next.lines[activeLineIndex];
+    if (!line) return;
+
+    const branch = line.branches?.find((item) =>
+      item.id === svgPopover.name ||
+      (item.stations.includes(from) && item.stations.includes(name)),
+    );
+    if (branch) {
+      branch.stations = branch.stations.filter((station) => station !== name);
+      if (branch.hints) delete branch.hints[name];
+      if (branch.stations.length === 0 || (branch.stations.length === 1 && branch.stations[0] === branch.from)) {
+        line.branches = line.branches?.filter((item) => item !== branch);
+      }
+    } else {
+      line.stations = line.stations.filter((station) => station !== name);
+      if (line.hints) delete line.hints[name];
+      if (line.branches) {
+        line.branches = line.branches
+          .map((item) => ({
+            ...item,
+            stations: item.stations.filter((station) => station !== name),
+          }))
+          .filter((item) => item.from !== name && item.stations.length > 0);
+      }
+    }
+
+    const stillUsed = next.lines.some((item) =>
+      item.stations.includes(name) ||
+      item.branches?.some((item) =>
+        item.from === name || item.stations.includes(name),
+      ),
+    );
+    if (!stillUsed) {
+      if (next.stationPositions) delete next.stationPositions[name];
+      if (next.stationChineseNames) delete next.stationChineseNames[name];
+      if (next.stationLabelAngles) delete next.stationLabelAngles[name];
+    }
+    setSvgPopover(null);
+    setMapData(next);
+    setStatus(`Disconnected ${from} to ${name}`);
+    void preview(next);
   };
 
   const updateActiveLine = (patch: Partial<TransitLine>) => {
@@ -437,7 +1124,8 @@ const App = () => {
       uploaded.config.snapToHalfGrid = true;
       setMapData(uploaded);
       setActiveLineIndex(0);
-      setRegionName(file.name.replace(/[.]json$/i, '').replace(/[-_]+/g, ' '));
+      const uploadedName = file.name.replace(/[.]json$/i, '').replace(/[-_]+/g, ' ');
+      setMapFileName(uploadedName);
       await preview(uploaded);
       setStatus(`Loaded ${file.name} - continue editing`);
     } catch (error) {
@@ -451,158 +1139,436 @@ const App = () => {
     const blob = new Blob([JSON.stringify(mapData, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    const slug = regionName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const slug = (mapFileName.trim() || network)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
     link.href = url;
     link.download = `${slug || 'transit-map'}.json`;
     link.click();
     URL.revokeObjectURL(url);
   };
 
-  const downloadPreset = () => {
-    if (!mapData) return;
-    const blob = new Blob([JSON.stringify(mapData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${network}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
+  const downloadSvg = async () => {
+    if (!mapData) {
+      setStatus('Add or load a map before downloading SVG');
+      return;
+    }
+    const exportData = preserveSvgStationPositions(mapData);
+    exportData.lines = exportData.lines.filter((line) => line.stations.length >= 2);
+    if (exportData.lines.length === 0) {
+      setStatus('Add at least two stations before downloading SVG');
+      return;
+    }
+    const renderableStations = new Set(exportData.lines.flatMap((line) => [
+      ...line.stations,
+      ...(line.branches?.flatMap((branch) =>
+        branch.stations[0] === branch.from
+          ? branch.stations
+          : [branch.from, ...branch.stations],
+      ) ?? []),
+    ]));
+    if (exportData.stationPositions) {
+      exportData.stationPositions = Object.fromEntries(
+        Object.entries(exportData.stationPositions)
+          .filter(([name]) => renderableStations.has(name)),
+      );
+    }
+    exportData.config = { ...exportData.config, showGrid: false };
+    setStatus('Generating SVG...');
+    try {
+      const response = await fetch('/maps/svg', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(exportData),
+      });
+      if (!response.ok) throw new Error('The SVG could not be generated');
+      const generatedSvg = await response.text();
+      const blob = new Blob([generatedSvg], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const slug = (mapFileName.trim() || network)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+      link.href = url;
+      link.download = `${slug || 'transit-map'}.svg`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setStatus('SVG downloaded');
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'SVG download failed');
+    }
   };
 
-  const isNew = network === 'new';
+  const deleteJson = async () => {
+    if (!svgPopover || svgPopover.kind !== 'map-delete') return;
+    const name = svgPopover.name;
+    setStatus('Deleting...');
+    try {
+      const response = await fetch(`/maps/data?name=${encodeURIComponent(name)}`, {
+        method: 'DELETE',
+      });
+      if (!response.ok) {
+        const error = await response.json() as { message?: string };
+        throw new Error(error.message ?? 'Could not delete map');
+      }
+      const remaining = networks.filter((item) => item.name !== name);
+      setNetworks(remaining);
+      if (remaining.length > 0) setNetwork(remaining[0].name);
+      else setNetwork(CREATE_NEW_MAP);
+      setSvgPopover(null);
+      setStatus(`Deleted ${name}.json`);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not delete map');
+    }
+  };
+
+  const saveJson = async () => {
+    if (!mapData) return;
+    const name = network === CREATE_NEW_MAP
+      ? mapFileName.trim()
+      : (mapFileName.trim() || network).trim();
+    if (network === CREATE_NEW_MAP && !name) {
+      setStatus('Enter a transit name before saving');
+      return;
+    }
+    setStatus('Saving...');
+    try {
+      const response = await fetch(`/maps/data?name=${encodeURIComponent(name)}&overwrite=${network === CREATE_NEW_MAP ? 'false' : 'true'}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(mapData),
+      });
+      if (!response.ok) {
+        const error = await response.json() as { message?: string };
+        throw new Error(error.message ?? 'Could not save map');
+      }
+      const saved = await response.json() as { name: string; label: string };
+      setNetworks((current) => {
+        const others = current.filter((item) => item.name !== saved.name);
+        return [...others, saved].sort((a, b) => a.name.localeCompare(b.name));
+      });
+      setMapFileName(saved.name);
+      if (network === CREATE_NEW_MAP) setNetwork(saved.name);
+      setStatus(`Saved as ${saved.name}.json`);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not save map');
+    }
+  };
+
+  const isNew = network === CREATE_NEW_MAP;
 
   return (
     <main className="layout">
-      <aside className="panel">
-        <h1>Transit map editor</h1>
-        <label htmlFor="network">Transit network</label>
-        <select id="network" value={network} onChange={(event) => setNetwork(event.target.value)}>
-          <option value="ottawa">Ottawa O-Train</option>
-          <option value="hk-mtr">Hong Kong MTR</option>
-          <option value="toronto-ttc">Toronto TTC</option>
-          <option value="new">Create or continue a map</option>
-        </select>
-
-        {isNew ? (
-          <div>
-            <label htmlFor="continueJson">Continue from uploaded JSON</label>
-            <input id="continueJson" className="file-input" type="file" accept=".json,application/json"
-              onChange={(event) => event.target.files?.[0] && void uploadJson(event.target.files[0])} />
-            <label htmlFor="regionName">City / region name</label>
-            <input id="regionName" value={regionName} onChange={(event) => setRegionName(event.target.value)} />
-
-            {activeLine && (
-              <>
-                <label htmlFor="lineName">Line name</label>
-                <input id="lineName" value={activeLine.name}
-                  onChange={(event) => updateActiveLine({ name: event.target.value })} />
-                <label htmlFor="lineColor">Line color</label>
-                <input id="lineColor" type="color" value={activeLine.color}
-                  onChange={(event) => updateActiveLine({ color: event.target.value })} />
-              </>
-            )}
-
-            <label>Lines</label>
-            <ul className="items">
-              {mapData?.lines.map((line, index) => (
-                <li key={line.id} className={index === activeLineIndex ? 'active' : ''}>
-                  <span>{line.name} ({line.stations.length} stations)</span>
-                  <button type="button" onClick={() => editLine(index)}>Edit</button>
-                  <button type="button" className="danger" onClick={() => removeLine(index)}>Remove</button>
-                </li>
-              ))}
-            </ul>
-            <button type="button" className="secondary wide" onClick={addLine}>Add another line</button>
-
-            <label htmlFor="stationBatch">Add stations (comma or newline separated)</label>
-            <div className="station-entry">
-              <textarea id="stationBatch" rows={2} value={stationBatch}
-                onChange={(event) => setStationBatch(event.target.value)}
-                placeholder="Station A, Station B, Station C" />
-              <button type="button" className="secondary" onClick={addStations}>Add</button>
-            </div>
-            <label htmlFor="direction">Direction for added stations</label>
-            <select id="direction" value={direction} onChange={(event) => setDirection(event.target.value)}>
-              {directions.map((value) => (
-                <option key={value} value={value}>{value || 'Automatic'}{value ? ` (${value})` : ''}</option>
-              ))}
-            </select>
-
-            {activeLine && (
-              <ul className="items stations">
-                {activeLine.stations.map((station) => (
-                  <li key={station}>
-                    <span>{station}</span>
-                    <button type="button" className="danger" onClick={() => removeStation(station)}>Remove</button>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <div className="actions">
-              <button type="button" className="primary" onClick={() => mapData && void preview(mapData)}>Preview map</button>
-              <button type="button" className="secondary" onClick={downloadJson}>Download JSON</button>
-              <button type="button" className="secondary" onClick={saveProgress}>Save progress</button>
-              <button type="button" className="secondary" onClick={restoreProgress}>Continue saved progress</button>
-              <button type="button" className="secondary wide" onClick={() => {
-                localStorage.removeItem(progressKey);
-                setRegionName('');
-                setActiveLineIndex(0);
-                setDirection('');
-                setStationBatch('');
-                setMapData(defaultNewMap());
-                setSvg('');
-                setStatus('New map reset');
-              }}>Reset new map</button>
-            </div>
+      <header className="top-nav">
+        <h3 className="app-title">
+          <Route size={22} strokeWidth={1} />
+          <span><span className="title-red">T</span>ransit <span className="title-green">M</span>ap <span className="title-blue">E</span>ditor</span>
+        </h3>
+        <div className="top-nav-controls">
+          <label className="sr-only" htmlFor="network">Transit network</label>
+          <select id="network" value={network} onChange={(event) => setNetwork(event.target.value)}>
+            {networks.map((item) => <option key={item.name} value={item.name}>{item.label}</option>)}
+            <option value={CREATE_NEW_MAP}>Create new map</option>
+          </select>
+          {isNew ? (
+            <>
+              <input
+                id="newMapName"
+                className="new-map-name"
+                value={mapFileName}
+                placeholder="Transit name"
+                aria-label="Transit name"
+                required
+                title="Transit name is required"
+                onChange={(event) => setMapFileName(event.target.value)}
+              />
+              <label className="upload-button" htmlFor="continueJson">
+                <Upload size={16} strokeWidth={1} />
+                Upload JSON
+              </label>
+              <input id="continueJson" className="file-input sr-only" type="file" accept=".json,application/json"
+                onChange={(event) => event.target.files?.[0] && void uploadJson(event.target.files[0])} />
+            </>
+          ) : (
+            <>
+              <button type="button" className="secondary" onClick={() => void loadPreset(network)}>
+                <RotateCcw size={16} strokeWidth={1} />
+                Reset
+              </button>
+              <button type="button" className="danger" onClick={(event) => {
+                setSvgPopover({
+                  kind: 'map-delete',
+                  name: network,
+                  x: 0,
+                  y: 0,
+                  clientX: event.clientX,
+                  clientY: event.clientY,
+                });
+              }}>
+                <Trash2 size={16} strokeWidth={1} />
+                Delete
+              </button>
+            </>
+          )}
+          <button type="button" className="secondary" onClick={addLine}>
+            <Plus size={16} strokeWidth={1} />
+            Add line
+          </button>
+          <button type="button" className="secondary" onClick={() => void saveJson()}>
+            <Save size={16} strokeWidth={1} />
+            Save
+          </button>
+          <div className="zoom-controls" aria-label="Map zoom">
+            <button type="button" className="secondary" aria-label="Zoom out"
+              disabled={zoom <= 0.5}
+              onClick={() => setZoom((current) => Math.max(0.5, Number((current - 0.25).toFixed(2))))}>
+              <ZoomOut size={18} strokeWidth={1} />
+            </button>
+            <button type="button" className="zoom-reset" aria-label="Reset zoom"
+              onClick={() => setZoom(1)}>
+              <span>{Math.round(zoom * 100)}%</span>
+            </button>
+            <button type="button" className="secondary" aria-label="Zoom in"
+              disabled={zoom >= 3}
+              onClick={() => setZoom((current) => Math.min(3, Number((current + 0.25).toFixed(2))))}>
+              <ZoomIn size={18} strokeWidth={1} />
+            </button>
           </div>
-        ) : (
-          <div>
-            {mapData && (
-              <>
-                <label htmlFor="presetLine">Line</label>
-                <select id="presetLine" value={mapData.lines[activeLineIndex]?.id ?? ''}
-                  onChange={(event) => {
-                    const index = mapData.lines.findIndex((line) => line.id === event.target.value);
-                    setActiveLineIndex(index);
-                    setSelectedStation(mapData.lines[index]?.stations[0] ?? '');
-                  }}>
-                  {mapData.lines.map((line) => <option key={line.id} value={line.id}>{line.name}</option>)}
-                </select>
-                <label htmlFor="presetStation">Station</label>
-                <select id="presetStation" value={selectedStation}
-                  onChange={(event) => setSelectedStation(event.target.value)}>
-                  {activeLine?.stations.map((station) => <option key={station} value={station}>{station}</option>)}
-                </select>
-                <label htmlFor="labelAngle">Station name position</label>
-                <input id="labelAngle" type="number" value={labelAngle}
-                  onChange={(event) => setLabelAngle(event.target.value)}
-                  placeholder="Automatic (degrees)" />
-                <div className="actions">
-                  <button type="button" className="primary" onClick={() => {
-                    if (!mapData) return;
-                    const next = clone(mapData);
-                    const angle = labelAngle.trim() === '' ? null : Number(labelAngle);
-                    next.stationLabelAngles ??= {};
-                    if (angle !== null && Number.isFinite(angle)) {
-                      next.stationLabelAngles[selectedStation] = angle;
-                    } else {
-                      delete next.stationLabelAngles[selectedStation];
-                    }
-                    setMapData(next);
-                    void preview(next);
-                  }}>Apply & preview</button>
-                  <button type="button" className="secondary" onClick={() => void loadPreset(network)}>Reset network</button>
-                  <button type="button" className="secondary wide" onClick={downloadPreset}>Download JSON</button>
-                </div>
-              </>
-            )}
+          <div className="download-actions">
+            <span title="Download" aria-label="Download">
+              <Download size={16} strokeWidth={1} />
+            </span>
+            <button type="button" className="secondary" onClick={downloadSvg}>SVG</button>
+            <button type="button" className="secondary" onClick={downloadJson}>JSON</button>
           </div>
-        )}
-        <div className="status" aria-live="polite">{status}</div>
-      </aside>
+        </div>
+        {status && <div className="status" aria-live="polite">{status}</div>}
+      </header>
       <section className="preview" aria-label="Map preview">
-        <div ref={previewRef} dangerouslySetInnerHTML={{ __html: svg }} />
+        <div
+          ref={previewRef}
+          className="preview-canvas"
+          style={{ width: `${zoom * 100}%` }}
+          dangerouslySetInnerHTML={{ __html: svg }}
+        />
+        {svgPopover && (
+          <FloatingPortal>
+            <div ref={refs.setFloating} className="svg-popover" style={floatingStyles}>
+              {svgPopover.kind === 'station-delete' || svgPopover.kind === 'line-delete' || svgPopover.kind === 'segment-delete' || svgPopover.kind === 'map-delete' ? (
+                <>
+                  <div className="svg-popover-header">
+                    {svgPopover.kind === 'segment-delete' ? (
+                      <h3>Disconnect segment?</h3>
+                    ) : svgPopover.kind === 'map-delete' ? (
+                      <h3>Delete transit map?</h3>
+                    ) : (
+                      <span>
+                        {svgPopover.kind === 'station-delete'
+                          ? `Remove station "${svgPopover.name}"?`
+                          : `Remove line "${mapData?.lines.find((line) => line.id === svgPopover.name)?.name ?? svgPopover.name}"?`}
+                      </span>
+                    )}
+                    <button type="button" className="svg-popover-close" aria-label="Close"
+                      onClick={() => setSvgPopover(null)}>
+                      <X size={18} strokeWidth={1} />
+                    </button>
+                  </div>
+                  {svgPopover.kind === 'segment-delete' && (
+                    <section className="svg-popover-group">
+                      <span className="svg-popover-group-title">
+                        {svgPopover.from} → {svgPopover.to}
+                      </span>
+                      <p>
+                        The next station <strong>{svgPopover.to}</strong> will be disconnected.
+                        <br />
+                        <strong>NOTE:</strong> If it has no other route, <strong>{svgPopover.to}</strong> will be removed too.
+                      </p>
+                    </section>
+                  )}
+                  {svgPopover.kind === 'map-delete' && (
+                    <section className="svg-popover-group">
+                      <p>
+                        Remove <strong>{svgPopover.name}</strong> and its <strong>{svgPopover.name}.json</strong> file?
+                      </p>
+                    </section>
+                  )}
+                  <div className="svg-popover-actions svg-popover-actions-confirm">
+                    <button type="button" className="danger" onClick={() => {
+                      if (svgPopover.kind === 'map-delete') {
+                        void deleteJson();
+                      } else if (svgPopover.kind === 'station-delete') {
+                        removeStation(svgPopover.name);
+                      } else if (svgPopover.kind === 'line-delete') {
+                        const index = mapData?.lines.findIndex((line) => line.id === svgPopover.name) ?? -1;
+                        if (index >= 0) removeLine(index);
+                      } else {
+                        disconnectSvgSegment();
+                      }
+                      setSvgPopover(null);
+                    }}>
+                      {svgPopover.kind === 'segment-delete' ? (
+                        <>
+                          <Unlink size={16} strokeWidth={1} />
+                          Disconnect
+                        </>
+                      ) : (
+                        <>
+                          <Trash2 size={16} strokeWidth={1} />
+                          Delete
+                        </>
+                      )}
+                    </button>
+                    <button type="button" className="secondary" onClick={() => setSvgPopover(null)}>
+                      <X size={16} strokeWidth={1} />
+                      Cancel
+                    </button>
+                  </div>
+                </>
+              ) : svgPopover.kind === 'station' ? (
+                <>
+                  <div className="svg-popover-header">
+                    <h3>Station</h3>
+                    <button type="button" className="svg-popover-close" aria-label="Close"
+                      onClick={() => setSvgPopover(null)}>
+                      <X size={18} strokeWidth={1} />
+                    </button>
+                  </div>
+                  <section className="svg-popover-group">
+                    <div className="station-name-actions">
+                      <input id="svgStationName" value={popoverValue}
+                        onChange={(event) => setPopoverValue(event.target.value)}
+                        aria-label="Station name" />
+                      <button type="button" className="primary icon-button" title="Rename" aria-label="Rename"
+                        onClick={renameSvgStation}>
+                        <Pencil size={17} strokeWidth={1} />
+                      </button>
+                      <button type="button" className="danger icon-button" title="Delete" aria-label="Delete"
+                        onClick={removeSvgSelection}>
+                        <Trash2 size={17} strokeWidth={1} />
+                      </button>
+                    </div>
+                  </section>
+                  <section className="svg-popover-group">
+                    <label htmlFor="svgStationBatch">Add adjacent stations</label>
+                    <textarea id="svgStationBatch" rows={2} value={popoverBatch}
+                      onChange={(event) => setPopoverBatch(event.target.value)}
+                      placeholder="Station A, Station B" />
+                    <div className="svg-popover-actions svg-popover-actions-three">
+                      <button type="button" className="secondary" onClick={() => insertSvgStations(true)}>
+                        <ArrowLeft size={16} strokeWidth={1} />
+                        Before
+                      </button>
+                      <button type="button" className="secondary" onClick={() => insertSvgStations(false)}>
+                        <ArrowRight size={16} strokeWidth={1} />
+                        After
+                      </button>
+                      <button type="button" className="secondary" onClick={addBranchStations}>
+                        <GitBranch size={16} strokeWidth={1} />
+                        Branch
+                      </button>
+                    </div>
+                  </section>
+                </>
+              ) : svgPopover.kind === 'segment' ? (
+                <>
+                  <div className="svg-popover-header">
+                    <h3>Route</h3>
+                    <button type="button" className="svg-popover-close" aria-label="Close"
+                      onClick={() => setSvgPopover(null)}>
+                      <X size={18} strokeWidth={1} />
+                    </button>
+                  </div>
+                  <section className="svg-popover-group">
+                    <span className="svg-popover-group-title">
+                      {svgPopover.from} → {svgPopover.to}
+                    </span>
+                    <div className="svg-popover-actions svg-popover-actions-two">
+                      <button type="button" className="danger" onClick={() => {
+                        setSvgPopover({
+                          ...svgPopover,
+                          kind: 'segment-delete',
+                        });
+                      }}>
+                        <Unlink size={16} strokeWidth={1} />
+                        Disconnect
+                      </button>
+                      <button type="button" className="secondary" onClick={() => {
+                        const line = mapData?.lines[activeLineIndex];
+                        if (!line) return;
+                        setPopoverValue(line.name);
+                        setPopoverColor(line.color);
+                        setSvgPopover({
+                          kind: 'line',
+                          name: line.id,
+                          x: svgPopover.x,
+                          y: svgPopover.y,
+                          clientX: svgPopover.clientX,
+                          clientY: svgPopover.clientY,
+                        });
+                      }}>
+                        <Settings2 size={16} strokeWidth={1} />
+                        Line settings
+                      </button>
+                    </div>
+                  </section>
+                </>
+              ) : (
+                <>
+                  <div className="svg-popover-header">
+                    <h3>Line</h3>
+                    <button type="button" className="svg-popover-close" aria-label="Close"
+                      onClick={() => setSvgPopover(null)}>
+                      <X size={18} strokeWidth={1} />
+                    </button>
+                  </div>
+                  <section className="svg-popover-group">
+                    <input id="svgLineName" value={popoverValue}
+                      aria-label="Line name"
+                      onChange={(event) => setPopoverValue(event.target.value)} />
+                    <div className="line-color-options" aria-label="Line color">
+                      <input
+                        id="svgLineColor"
+                        className={`line-color-custom${LINE_COLOR_OPTIONS.every((color) =>
+                          color.value !== popoverColor.toLowerCase()) ? ' selected' : ''}`}
+                        type="color"
+                        value={popoverColor}
+                        aria-label="Custom line color"
+                        title="Custom color"
+                        onChange={(event) => setPopoverColor(event.target.value)}
+                      />
+                      {LINE_COLOR_OPTIONS.map((color) => (
+                        <button
+                          key={color.value}
+                          type="button"
+                          className="line-color-swatch"
+                          style={{ backgroundColor: color.value }}
+                          aria-label={color.name}
+                          title={color.name}
+                          aria-pressed={popoverColor.toLowerCase() === color.value}
+                          onClick={() => setPopoverColor(color.value)}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                  <section className="svg-popover-group">
+                    <div className="svg-popover-actions svg-popover-actions-two">
+                      <button type="button" className="primary" onClick={applySvgLineChanges}>
+                        <Check size={16} strokeWidth={1} />
+                        Apply
+                      </button>
+                      <button type="button" className="danger" onClick={removeSvgSelection}>
+                        <Trash2 size={16} strokeWidth={1} />
+                        Remove
+                      </button>
+                    </div>
+                  </section>
+                </>
+              )}
+            </div>
+          </FloatingPortal>
+        )}
       </section>
     </main>
   );
