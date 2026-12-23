@@ -1,6 +1,3 @@
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-
 export interface Direction {
   dx: number;
   dy: number;
@@ -1594,23 +1591,4 @@ export const generateTransitMapSvg = (data: TransitMapData): string => {
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="${model.viewBoxX} ${model.viewBoxY} ${model.width} ${model.height}" width="100%" height="100%">
 ${gridHint}
 ${paths}${badges}${interchangeLinks}${markers}${labels}${legend}</svg>`;
-}
-
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(resolve(process.argv[1])).href
-) {
-  process.stdout.write(
-    `${generateTransitMapSvg({
-      lines: [
-        {
-          id: 'red',
-          name: 'Red line',
-          color: '#d61a21',
-          stations: ['West', 'Central'],
-        },
-      ],
-      stationChineseNames: { Central: '中央' },
-    })}\n`,
-  );
 }

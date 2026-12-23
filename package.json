@@ -8,6 +8,7 @@
   "type": "module",
   "scripts": {
     "build": "nest build && npm run build:web",
+    "build:static": "vite build --config web/vite.config.ts --mode static",
     "build:web": "vite build --config web/vite.config.ts",
     "dev:web": "concurrently --kill-others --names nest,react --prefix-colors blue,magenta \"npm run start:dev\" \"npm run dev:react\"",
     "dev:react": "vite --config web/vite.config.ts",
@@ -16,6 +17,7 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
+    "typecheck:web": "tsc -p web/tsconfig.json",
     "lint": "oxlint --type-aware src/ test/",
     "test": "vitest run",
     "test:watch": "vitest",
