@@ -350,7 +350,10 @@ button:not(:disabled):hover {
 .svg-popover {
   position: absolute;
   z-index: 50;
-  width: 320px;
+  width: min(320px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   box-sizing: border-box;
   padding: 12px;
   background: #ffffff;
@@ -534,6 +537,9 @@ button:not(:disabled):hover {
 
 [data-station] {
   cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 [data-station]:active {
@@ -545,4 +551,108 @@ button:not(:disabled):hover {
   margin-top: 10px;
   color: #667085;
   font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .top-nav {
+    position: static;
+    display: block;
+    padding: 6px 12px 8px;
+  }
+
+  .app-title {
+    height: 32px;
+    margin: 0 0 4px;
+  }
+
+  .top-nav-controls {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+
+  .top-nav-controls select {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .top-nav-controls > .new-map-name {
+    grid-column: span 6;
+  }
+
+  .top-nav-controls select {
+    height: 36px;
+  }
+
+  .top-nav-controls > button,
+  .top-nav-controls > .upload-button {
+    grid-column: span 3;
+    width: 100%;
+    min-height: 40px;
+  }
+
+  .zoom-controls {
+    grid-column: span 6;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .top-nav .download-actions {
+    grid-column: span 3;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .zoom-controls {
+    justify-content: stretch;
+  }
+
+  .zoom-controls button {
+    flex: 1;
+    min-height: 40px;
+  }
+
+  .zoom-reset {
+    flex: 1.25;
+    width: auto !important;
+  }
+
+  .top-nav .download-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .top-nav .download-actions span {
+    display: none;
+  }
+
+  .top-nav .download-actions button {
+    min-height: 40px;
+  }
+
+  .top-nav .status {
+    position: static;
+    max-width: none;
+    margin: 6px 0 0;
+    box-shadow: none;
+  }
+
+  .svg-popover {
+    position: fixed !important;
+    inset: auto 8px max(8px, env(safe-area-inset-bottom)) !important;
+    width: auto;
+    max-height: calc(100dvh - max(16px, env(safe-area-inset-bottom)));
+    transform: none !important;
+    border-radius: 14px;
+  }
+
+  .svg-popover-actions button {
+    min-height: 44px;
+  }
+
+  .line-color-options {
+    grid-template-columns: repeat(auto-fit, 28px);
+    justify-content: center;
+  }
 }

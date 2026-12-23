@@ -127,7 +127,7 @@ const App = () => {
   const { refs, floatingStyles } = useFloating({
     open: Boolean(svgPopover),
     placement: 'right-start',
-    middleware: [offset(8), flip({ padding: 8 }), shift({ padding: 8 })],
+    middleware: [offset(8), flip({ padding: 8 }), shift({ padding: 8, crossAxis: true })],
     whileElementsMounted: autoUpdate,
   });
   const mapDataRef = useRef(mapData);
