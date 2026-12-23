@@ -27,7 +27,18 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import type { TransitMapData, TransitLine } from './types';
+import type { CompassDirection, TransitMapData, TransitLine } from './types';
+import { generateTransitMapSvg } from '../../src/transit-map';
+import {
+  clearNewMapDraft,
+  deleteNetwork,
+  isStaticMode,
+  listNetworks,
+  loadNewMapDraft,
+  loadNetwork,
+  saveNewMapDraft,
+  saveNetwork,
+} from './map-repository';
 
 const CREATE_NEW_MAP = '__create_new_map__';
 
@@ -56,7 +67,7 @@ const clone = <T,>(value: T): T => {
 };
 
 const defaultNewMap = (): TransitMapData => {
-  return {
+  const data: TransitMapData = {
     config: {
       gridSizeX: 85,
       gridSizeY: 80,
@@ -70,8 +81,20 @@ const defaultNewMap = (): TransitMapData => {
       snapToHalfGrid: true,
       legend: 'bottom-left',
     },
-    lines: [{ id: 'line-1', name: 'Line 1', color: '#1677ff', stations: ['Dummy 1', 'Dummy 2'] }],
+    lines: [{ id: 'line-1', name: 'Route 1', color: '#1677ff', stations: ['Dummy 1', 'Dummy 2'] }],
   };
+  const config = data.config ?? {};
+  const gridX = Number(config.gridSizeX) || 85;
+  const gridY = Number(config.gridSizeY) || 80;
+  const padding = Number(config.padding) || 90;
+  const stepX = config.snapToHalfGrid ? gridX / 2 : gridX;
+  const centerX = padding + stepX * 3;
+  const centerY = padding + gridY;
+  data.stationPositions = {
+    'Dummy 1': { x: centerX - stepX, y: centerY },
+    'Dummy 2': { x: centerX, y: centerY },
+  };
+  return data;
 };
 
 const App = () => {
@@ -84,9 +107,9 @@ const App = () => {
   const [mapFileName, setMapFileName] = useState('');
   const [activeLineIndex, setActiveLineIndex] = useState(0);
   const [stationBatch, setStationBatch] = useState('');
-  const [direction, setDirection] = useState('');
+  const [direction, setDirection] = useState<CompassDirection | ''>('');
   const [svgPopover, setSvgPopover] = useState<{
-    kind: 'station' | 'segment' | 'line' | 'station-delete' | 'line-delete' | 'segment-delete' | 'map-delete';
+    kind: 'station' | 'segment' | 'line' | 'station-delete' | 'line-delete' | 'segment-delete' | 'map-delete' | 'map-reset';
     name: string;
     x: number;
     y: number;
@@ -100,6 +123,7 @@ const App = () => {
   const [popoverBatch, setPopoverBatch] = useState('');
   const previewRef = useRef<HTMLDivElement>(null);
   const dummyDragMovedRef = useRef(false);
+  const autosaveNewMapDraftRef = useRef(true);
   const { refs, floatingStyles } = useFloating({
     open: Boolean(svgPopover),
     placement: 'right-start',
@@ -191,13 +215,7 @@ const App = () => {
           group.stations.every((name) => renderableStations.has(name)),
         );
       }
-      const response = await fetch('/maps/svg', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(previewData),
-      });
-      if (!response.ok) throw new Error('The map could not be generated');
-      setSvg(await response.text());
+      setSvg(generateTransitMapSvg(previewData));
       setStatus('');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Preview failed');
@@ -205,29 +223,34 @@ const App = () => {
   };
 
   const loadPreset = async (name: string) => {
-    const response = await fetch(`/maps/data?network=${encodeURIComponent(name)}`);
-    if (!response.ok) {
-      setStatus('Could not load network');
-      return;
+    try {
+      const data = await loadNetwork(name);
+      data.config ??= {};
+      data.config.showGrid = true;
+      data.config.snapToHalfGrid = true;
+      setMapData(data);
+      setActiveLineIndex(0);
+      setMapFileName(name);
+      await preview(data);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not load network');
     }
-    const data = await response.json() as TransitMapData;
-    data.config ??= {};
-    data.config.showGrid = true;
-    data.config.snapToHalfGrid = true;
-    setMapData(data);
-    setActiveLineIndex(0);
-    setMapFileName(name);
-    await preview(data);
   };
 
   useEffect(() => {
     const loadNetworks = async () => {
       try {
-        const response = await fetch('/maps/networks');
-        if (!response.ok) throw new Error('Could not load available maps');
-        const available = await response.json() as Array<{ name: string; label: string }>;
+        const available = await listNetworks();
         setNetworks(available);
-        if (available.length > 0) {
+        let draftExists = false;
+        try {
+          draftExists = Boolean(loadNewMapDraft());
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : 'Could not restore map draft');
+        }
+        if (draftExists) {
+          setNetwork(CREATE_NEW_MAP);
+        } else if (available.length > 0) {
           const defaultNetwork = available.find((item) => item.name === 'Ottawa O-Train')?.name ?? available[0].name;
           setNetwork(defaultNetwork);
         }
@@ -240,29 +263,39 @@ const App = () => {
 
   useEffect(() => {
     if (network === CREATE_NEW_MAP) {
-      const next = defaultNewMap();
-      const config = next.config ?? {};
-      const gridX = Number(config.gridSizeX) || 85;
-      const gridY = Number(config.gridSizeY) || 80;
-      const padding = Number(config.padding) || 90;
-      const stepX = config.snapToHalfGrid ? gridX / 2 : gridX;
-      const centerX = padding + stepX * 3;
-      const centerY = padding + gridY;
-      next.stationPositions = {
-        'Dummy 1': { x: centerX - stepX, y: centerY },
-        'Dummy 2': { x: centerX, y: centerY },
-      };
+      let draft;
+      let restoreError = '';
+      try {
+        draft = loadNewMapDraft();
+      } catch (error) {
+        restoreError = error instanceof Error ? error.message : 'Could not restore map draft';
+      }
+      const next = draft?.data ?? defaultNewMap();
       setMapData(next);
-      setMapFileName('');
+      setMapFileName(draft?.name ?? '');
       setActiveLineIndex(0);
       setDirection('');
       setStationBatch('');
       void preview(next);
+      if (restoreError) setStatus(restoreError);
       return;
     }
     if (!networks.some((item) => item.name === network)) return;
     void loadPreset(network);
   }, [network, networks]);
+
+  useEffect(() => {
+    if (network !== CREATE_NEW_MAP || !mapData) return;
+    if (!autosaveNewMapDraftRef.current) {
+      autosaveNewMapDraftRef.current = true;
+      return;
+    }
+    try {
+      saveNewMapDraft({ name: mapFileName, data: mapData });
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not save map draft');
+    }
+  }, [mapData, mapFileName, network]);
 
   useEffect(() => {
     if (!svg || !previewRef.current) return;
@@ -502,13 +535,13 @@ const App = () => {
     });
   }, [svg]);
 
-  const vectors = (directionName: string) => {
+  const vectors = (directionName: CompassDirection) => {
     return {
       N: { dx: 0, dy: -1 }, NE: { dx: 1, dy: -1 },
       E: { dx: 1, dy: 0 }, SE: { dx: 1, dy: 1 },
       S: { dx: 0, dy: 1 }, SW: { dx: -1, dy: 1 },
       W: { dx: -1, dy: 0 }, NW: { dx: -1, dy: -1 },
-    }[directionName as 'N'] ?? { dx: 1, dy: 0 };
+    }[directionName] ?? { dx: 1, dy: 0 };
   };
 
   const placeStations = (
@@ -626,13 +659,13 @@ const App = () => {
     next.stationPositions[secondName] = { x: centerX + stepX / 2, y: centerY };
     next.lines.push({
       id: `line-${lineNumber}`,
-      name: `Line ${lineNumber}`,
+      name: `Route ${lineNumber}`,
       color: palette[index % palette.length],
       stations: [firstName, secondName],
     });
     setMapData(next);
     setActiveLineIndex(index);
-    setStatus(`Line ${lineNumber} added - click a station to name it`);
+    setStatus(`Route ${lineNumber} added - click a station to name it`);
     void preview(next);
   };
 
@@ -677,7 +710,7 @@ const App = () => {
 
   const removeLine = (index: number) => {
     if (!mapData) return;
-    const lineName = mapData.lines[index]?.name ?? `Line ${index + 1}`;
+    const lineName = mapData.lines[index]?.name ?? `Route ${index + 1}`;
     const next = clone(mapData);
     const removedId = next.lines[index]?.id;
     next.lines.splice(index, 1);
@@ -689,7 +722,7 @@ const App = () => {
     const updated = next.lines.length ? next : defaultNewMap();
     setMapData(updated);
     setActiveLineIndex(nextIndex);
-    setStatus(`Removed line ${lineName}`);
+    setStatus(`Removed route ${lineName}`);
     void preview(updated);
   };
 
@@ -1177,13 +1210,7 @@ const App = () => {
     exportData.config = { ...exportData.config, showGrid: false };
     setStatus('Generating SVG...');
     try {
-      const response = await fetch('/maps/svg', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(exportData),
-      });
-      if (!response.ok) throw new Error('The SVG could not be generated');
-      const generatedSvg = await response.text();
+      const generatedSvg = generateTransitMapSvg(exportData);
       const blob = new Blob([generatedSvg], { type: 'image/svg+xml;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -1206,13 +1233,7 @@ const App = () => {
     const name = svgPopover.name;
     setStatus('Deleting...');
     try {
-      const response = await fetch(`/maps/data?name=${encodeURIComponent(name)}`, {
-        method: 'DELETE',
-      });
-      if (!response.ok) {
-        const error = await response.json() as { message?: string };
-        throw new Error(error.message ?? 'Could not delete map');
-      }
+      await deleteNetwork(name);
       const remaining = networks.filter((item) => item.name !== name);
       setNetworks(remaining);
       if (remaining.length > 0) setNetwork(remaining[0].name);
@@ -1235,16 +1256,8 @@ const App = () => {
     }
     setStatus('Saving...');
     try {
-      const response = await fetch(`/maps/data?name=${encodeURIComponent(name)}&overwrite=${network === CREATE_NEW_MAP ? 'false' : 'true'}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(mapData),
-      });
-      if (!response.ok) {
-        const error = await response.json() as { message?: string };
-        throw new Error(error.message ?? 'Could not save map');
-      }
-      const saved = await response.json() as { name: string; label: string };
+      const saved = await saveNetwork(name, mapData, network !== CREATE_NEW_MAP);
+      if (network === CREATE_NEW_MAP) clearNewMapDraft();
       setNetworks((current) => {
         const others = current.filter((item) => item.name !== saved.name);
         return [...others, saved].sort((a, b) => a.name.localeCompare(b.name));
@@ -1255,6 +1268,22 @@ const App = () => {
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Could not save map');
     }
+  };
+
+  const resetDraft = () => {
+    try {
+      clearNewMapDraft();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not reset map draft');
+      return;
+    }
+    autosaveNewMapDraftRef.current = false;
+    const next = defaultNewMap();
+    setMapData(next);
+    setMapFileName('');
+    setActiveLineIndex(0);
+    void preview(next);
+    setStatus('Draft reset');
   };
 
   const isNew = network === CREATE_NEW_MAP;
@@ -1284,12 +1313,19 @@ const App = () => {
                 title="Transit name is required"
                 onChange={(event) => setMapFileName(event.target.value)}
               />
-              <label className="upload-button" htmlFor="continueJson">
-                <Upload size={16} strokeWidth={1} />
-                Upload JSON
-              </label>
-              <input id="continueJson" className="file-input sr-only" type="file" accept=".json,application/json"
-                onChange={(event) => event.target.files?.[0] && void uploadJson(event.target.files[0])} />
+              <button type="button" className="secondary" onClick={(event) => {
+                setSvgPopover({
+                  kind: 'map-reset',
+                  name: mapFileName || 'new map',
+                  x: 0,
+                  y: 0,
+                  clientX: event.clientX,
+                  clientY: event.clientY,
+                });
+              }}>
+                <RotateCcw size={16} strokeWidth={1} />
+                Reset
+              </button>
             </>
           ) : (
             <>
@@ -1297,29 +1333,39 @@ const App = () => {
                 <RotateCcw size={16} strokeWidth={1} />
                 Reset
               </button>
-              <button type="button" className="danger" onClick={(event) => {
-                setSvgPopover({
-                  kind: 'map-delete',
-                  name: network,
-                  x: 0,
-                  y: 0,
-                  clientX: event.clientX,
-                  clientY: event.clientY,
-                });
-              }}>
-                <Trash2 size={16} strokeWidth={1} />
-                Delete
-              </button>
+              {!isStaticMode && (
+                <button type="button" className="danger" onClick={(event) => {
+                  setSvgPopover({
+                    kind: 'map-delete',
+                    name: network,
+                    x: 0,
+                    y: 0,
+                    clientX: event.clientX,
+                    clientY: event.clientY,
+                  });
+                }}>
+                  <Trash2 size={16} strokeWidth={1} />
+                  Delete
+                </button>
+              )}
             </>
           )}
+          <label className="upload-button" htmlFor="continueJson">
+            <Upload size={16} strokeWidth={1} />
+            JSON
+          </label>
+          <input id="continueJson" className="file-input sr-only" type="file" accept=".json,application/json"
+            onChange={(event) => event.target.files?.[0] && void uploadJson(event.target.files[0])} />
           <button type="button" className="secondary" onClick={addLine}>
             <Plus size={16} strokeWidth={1} />
-            Add line
+            Route
           </button>
-          <button type="button" className="secondary" onClick={() => void saveJson()}>
-            <Save size={16} strokeWidth={1} />
-            Save
-          </button>
+          {!isStaticMode && (
+            <button type="button" className="secondary" onClick={() => void saveJson()}>
+              <Save size={16} strokeWidth={1} />
+              Save
+            </button>
+          )}
           <div className="zoom-controls" aria-label="Map zoom">
             <button type="button" className="secondary" aria-label="Zoom out"
               disabled={zoom <= 0.5}
@@ -1356,18 +1402,20 @@ const App = () => {
         {svgPopover && (
           <FloatingPortal>
             <div ref={refs.setFloating} className="svg-popover" style={floatingStyles}>
-              {svgPopover.kind === 'station-delete' || svgPopover.kind === 'line-delete' || svgPopover.kind === 'segment-delete' || svgPopover.kind === 'map-delete' ? (
+              {svgPopover.kind === 'station-delete' || svgPopover.kind === 'line-delete' || svgPopover.kind === 'segment-delete' || svgPopover.kind === 'map-delete' || svgPopover.kind === 'map-reset' ? (
                 <>
                   <div className="svg-popover-header">
                     {svgPopover.kind === 'segment-delete' ? (
                       <h3>Disconnect segment?</h3>
                     ) : svgPopover.kind === 'map-delete' ? (
                       <h3>Delete transit map?</h3>
+                    ) : svgPopover.kind === 'map-reset' ? (
+                      <h3>Reset transit map?</h3>
                     ) : (
                       <span>
                         {svgPopover.kind === 'station-delete'
                           ? `Remove station "${svgPopover.name}"?`
-                          : `Remove line "${mapData?.lines.find((line) => line.id === svgPopover.name)?.name ?? svgPopover.name}"?`}
+                          : `Remove route "${mapData?.lines.find((line) => line.id === svgPopover.name)?.name ?? svgPopover.name}"?`}
                       </span>
                     )}
                     <button type="button" className="svg-popover-close" aria-label="Close"
@@ -1394,10 +1442,21 @@ const App = () => {
                       </p>
                     </section>
                   )}
+                  {svgPopover.kind === 'map-reset' && (
+                    <section className="svg-popover-group">
+                      <p>
+                        This will reset the whole transit map, including all current routes,
+                        stations, positions, settings, and the saved draft. This action
+                        cannot be undone.
+                      </p>
+                    </section>
+                  )}
                   <div className="svg-popover-actions svg-popover-actions-confirm">
                     <button type="button" className="danger" onClick={() => {
                       if (svgPopover.kind === 'map-delete') {
                         void deleteJson();
+                      } else if (svgPopover.kind === 'map-reset') {
+                        resetDraft();
                       } else if (svgPopover.kind === 'station-delete') {
                         removeStation(svgPopover.name);
                       } else if (svgPopover.kind === 'line-delete') {
@@ -1415,8 +1474,17 @@ const App = () => {
                         </>
                       ) : (
                         <>
-                          <Trash2 size={16} strokeWidth={1} />
-                          Delete
+                          {svgPopover.kind === 'map-reset' ? (
+                            <>
+                              <RotateCcw size={16} strokeWidth={1} />
+                              Reset
+                            </>
+                          ) : (
+                            <>
+                              <Trash2 size={16} strokeWidth={1} />
+                              Delete
+                            </>
+                          )}
                         </>
                       )}
                     </button>
@@ -1509,7 +1577,7 @@ const App = () => {
                         });
                       }}>
                         <Settings2 size={16} strokeWidth={1} />
-                        Line settings
+                        Route settings
                       </button>
                     </div>
                   </section>
@@ -1517,7 +1585,7 @@ const App = () => {
               ) : (
                 <>
                   <div className="svg-popover-header">
-                    <h3>Line</h3>
+                    <h3>Route</h3>
                     <button type="button" className="svg-popover-close" aria-label="Close"
                       onClick={() => setSvgPopover(null)}>
                       <X size={18} strokeWidth={1} />
@@ -1525,16 +1593,16 @@ const App = () => {
                   </div>
                   <section className="svg-popover-group">
                     <input id="svgLineName" value={popoverValue}
-                      aria-label="Line name"
+                      aria-label="Route name"
                       onChange={(event) => setPopoverValue(event.target.value)} />
-                    <div className="line-color-options" aria-label="Line color">
+                    <div className="line-color-options" aria-label="Route color">
                       <input
                         id="svgLineColor"
                         className={`line-color-custom${LINE_COLOR_OPTIONS.every((color) =>
                           color.value !== popoverColor.toLowerCase()) ? ' selected' : ''}`}
                         type="color"
                         value={popoverColor}
-                        aria-label="Custom line color"
+                        aria-label="Custom route color"
                         title="Custom color"
                         onChange={(event) => setPopoverColor(event.target.value)}
                       />

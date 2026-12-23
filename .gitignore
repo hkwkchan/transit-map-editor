@@ -1,6 +1,7 @@
 # compiled output
 /dist
 /public
+/dist-static
 /node_modules
 /build
 
